@@ -17,7 +17,7 @@
     '1.1/pairs': V('fuel ox', 'sec-pairs', false, [['prop-compare', 'Comparing pairs']], 'gas_t'),
     '1.2': V('thrust pc of eta dt md', 'sec-point', true, [['perf', 'Performance'], ['delivered', 'Delivered values']], 'mach'),
     '1.3': V('fuel ox pc of', 'sec-gas', false, [['perf', 'Gas properties']], 'gas_t'),
-    '1.3/x': V('pc of', 'sec-gasx', false, [['perf', 'Gas properties']], 'gas_t'),
+    '1.3/x': V('pc of', '', false, [['perf', 'Gas properties']], 'gas_t'),
     '1.3/of': V('fuel ox pc', 'sec-gasof', false, [['perf', 'Gas properties']], 'gas_t'),
     '1.3/mix': V('fuel ox pc of', 'sec-products', false, [['gas-products', 'Combustion products']], 'gas_t'),
     '1.4': V('pc of eta', 'sec-sweeps', false, [['sweep', 'Sweeps']], 'gas_t'),

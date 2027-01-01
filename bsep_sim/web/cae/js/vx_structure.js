@@ -94,7 +94,7 @@
   };
   /* ================================================================ 5.2 wall stress ================================================================ */
   const stX = (m, s) => station(m, s.g.x_mm, s.g.x_mm[s.top]);
-  const where = m => { const s = fig(m); return s && m.S ? atX(stX(m, s)) + (A.cursor == null ? ', most used station' : '') + ', elastic, 1-D' : ''; };
+  const where = m => { const s = fig(m); return s && m.S ? atX(stX(m, s)) + (A.cursor == null ? ', most used station' : '') + ', 2-D temperatures' : ''; };
   const atBox = m => { const s = fig(m); return s && m.S ? box(m, stX(m, s)) : [0, 0, 0, 0]; };
   const stressCell = {
     id: 'st-cell', title: 'Stress in the wall', sub: where, h: 330, at: true, noScale: true, box: atBox,
@@ -155,7 +155,7 @@
   const region = (X, Y) => (X + Y <= 1 ? 'elastic' : X <= 0.5 ? (Y <= 2 ? 'shakedown' : X * Y <= 1 ? 'plastic cycling' : 'ratcheting') : Y <= 4 * (1 - X) ? 'shakedown' : 'ratcheting');
   const breeX = (m, s) => station(m, s.g.x_mm, s.g.x_mm[s.g.bree_Y.indexOf(Math.max(...s.g.bree_Y.filter(v => v != null)))]);
   const strip = {
-    id: 'st-strip', title: 'The liner as the diagram sees it', h: 320, at: true, noScale: true, sub: m => { const s = fig(m); return s && m.S ? atX(breeX(m, s)) + (A.cursor == null ? ', highest thermal stress' : '') + ', 1-D' : ''; }, box: m => { const s = fig(m); return s && m.S ? box(m, breeX(m, s)) : [0, 0, 0, 0]; },
+    id: 'st-strip', title: 'The liner as the diagram sees it', h: 320, at: true, noScale: true, sub: m => { const s = fig(m); return s && m.S ? atX(breeX(m, s)) + (A.cursor == null ? ', highest thermal stress' : '') + ', 2-D temperatures' : ''; }, box: m => { const s = fig(m); return s && m.S ? box(m, breeX(m, s)) : [0, 0, 0, 0]; },
     draw(d, m) {
       const s = fig(m); if (!s || !m.S) return noFig(m); const x = breeX(m, s), i = near(s.g.x_mm, x), g = s.g, X = g.bree_X[i], Y = g.bree_Y[i]; if (X == null || Y == null) return noFig(m);
       d.frame(0, 0, d.W, d.H, { pad: [0, 0, 0, 0] }); const narrow = d.W < 450, w = Math.min(190, d.W * 0.34), h = 90, cx = d.W * (narrow ? 0.27 : 0.3), y0 = 100, x0 = cx - w / 2, x1 = cx + w / 2, Yp = y => d.H - y;
@@ -167,7 +167,7 @@
       const ax = d.W * (narrow ? 0.74 : 0.72), a = Math.min(90, d.W * 0.17); d.path([[ax, Yp(y0 - 6)], [ax, Yp(y0 + h + 6)]], { c: 'soft', same: true }); d.path([[ax + a, Yp(y0)], [ax, Yp(y0)], [ax, Yp(y0 + h / 2)]], { fill: 'rgba(29,78,216,.18)', c: 'none' }); d.path([[ax - a, Yp(y0 + h)], [ax, Yp(y0 + h)], [ax, Yp(y0 + h / 2)]], { fill: 'rgba(220,38,38,.2)', c: 'none' }); d.path([[ax + a, Yp(y0)], [ax - a, Yp(y0 + h)]], { c: 'ink', w: 2 });
       say(d, ax, y0 - 10, 'Tension +' + MPa(g.sigma_th[i]), {}); say(d, ax, y0 + h + 18, 'Compression ' + MPa(-g.sigma_th[i]), {});
       say(d, ax, 30, narrow ? 'Thermal' : 'Thermal stress across', { b: 1 }); say(d, ax, 45, '÷ yield = Y ' + fmt(Y, 2), {});
-      say(d, d.W / 2, d.H - 40, 'On the diagram this point is in: ' + region(X, Y), { b: 1, c: X + Y <= 1 ? 'ink' : 'bad' }); say(d, d.W / 2, d.H - 20, narrow ? 'Outer wall hold is not in the diagram' : 'The hold by the outer wall is not in the diagram', { c: 'soft' });
+      say(d, d.W / 2, d.H - 40, (narrow ? 'Lies in the ' : 'This point lies in the ') + region(X, Y) + ' region' + (narrow ? '' : ' of the diagram'), { b: 1 }); say(d, d.W / 2, d.H - 20, narrow ? 'Outer wall hold is not in the diagram' : 'The hold by the outer wall is not in the diagram', { c: 'soft' });
     }
   };
   /* one fire of the hot face with the hold of the outer wall counted: held strain, no hardening. The Melan ratio is von Mises over (yield hot + yield cold) */
@@ -236,7 +236,7 @@
       const mark = (x, y, t, o) => { d.path([[x, mm(y0)], [x, rout(m, x) + 12 / d.sy]], { c: o.c, dash: '4 3', w: 1, same: true }); say(d, d.X(x) + (o.a === 'end' ? -5 : o.a === 'start' ? 5 : 0), y, t, o); };
       const a = x => (d.X(x) > d.W * 0.62 ? 'end' : d.X(x) < d.W * 0.3 ? 'start' : 'middle');
       mark(T.x, 18, 'Most creep: ' + pct(T.f) + ' at ' + atX(T.x), { a: a(T.x), c: 'mod', f: 'nf bt', b: 1 });
-      mark(hot, 34, 'Hottest wall ' + C.T(Math.max(...cr.T)) + (cr.above_data_K > 0 ? ', past the rupture tests' : ''), { a: a(hot), c: 'bad' });
+      mark(hot, 34, 'Hottest wall, 2-D ' + C.T(Math.max(...cr.T)) + (cr.above_data_K > 0 ? ', past the rupture tests' : ''), { a: a(hot), c: 'bad' });
       mark(yx, Yp(full * 0.97), 'Most yielding: ' + fmt(s.u[s.top], 1) + ' × yield at ' + atX(yx), { a: a(yx), c: 'ink' });
       d.circle(T.x, mm(Yp(T.f)), 4 / d.s, { fill: 'var(--mod)', same: true }); say(d, d.X(m.xmin), y0 + 16, atX(m.xmin), { a: 'start', c: 'soft' }); say(d, d.X(m.xmax), y0 + 16, atX(m.xmax), { a: 'end', c: 'soft' }); if (d.W > 480) say(d, d.X(0), y0 + 16, 'throat', { c: 'soft' });
     }
@@ -244,7 +244,7 @@
   const siteCell = (id, title, pick) => {
     const xOf = m => { const sv = surv(m), s = fig(m); return sv && s && m.S && creepTop(sv) ? pick(sv, s) : null; };
     return {
-    id, title, h: 340, noScale: true, sub: m => (xOf(m) == null ? '' : atX(xOf(m)) + ', 1-D'), box: m => (xOf(m) == null ? [0, 0, 0, 0] : box(m, xOf(m))),
+    id, title, h: 340, noScale: true, sub: m => (xOf(m) == null ? '' : atX(xOf(m)) + ', 2-D temperatures'), box: m => (xOf(m) == null ? [0, 0, 0, 0] : box(m, xOf(m))),
     draw(d, m) {
       const x = xOf(m); if (x == null) return surv(m) ? noFig(m) : noSurv(m); const sv = surv(m), s = fig(m), i = near(s.g.x_mm, x), c = cell(d, m, x, { gas: 1 }); if (!c || s.u[i] == null) return noFig(m); const e = c.e, g = s.g, cr = sv.creep, T = g.T_wg[i];
       d.path(Array.from({ length: 21 }, (_, k) => c.at(-e + k * e / 10, 0)), { c: 'var(--crit)', w: 5 });
@@ -319,4 +319,54 @@
   V.add('5.4/fires', [tfWhere, tfAfter]);
   V.add('5.4/life', [along, creepCell]);
   V.add('5.6', [liner3, shell3]);
+  /* ================================================================ the picture of the engine ================================================================ */
+  if (C.focus) {
+    const K = C.focus.kit, Kt = K.tag, Kat = K.at, full = K.full;
+    /* one entry. Tags and marks only where the design has a jacket and a structures check */
+    const page = (ids, tags, draw) => C.focus.add(ids, { note: m => noWall(m) ? noWall(m).replace(/\.$/, '') : '', draw: (d, m) => { if (draw && !noWall(m)) draw(d, m); },
+      tags: m => (noWall(m) ? [Kt('Structure check', !m.S ? 'no jacket' : 'not in this design', Kat(m, 0, 0))] : tags(m)) });
+    /* what a run that has no result yet says */
+    const pend = (m, t, id, name, p) => { const k = m.task(id, name, p || {}, { run: m !== C.model }); return Kt(t, k && k.busy ? 'calculating' : k && (k.err || k.d) ? 'no result' : !engine.ready2() && !(C.coolFail && C.coolFail()) ? 'calculating' : 'not run', Kat(m, m.xt, 0)); };
+    const wait = (m, t) => pend(m, t, 'fig-stress', 'fig_stress'), waitS = (m, t) => pend(m, t, 'st-surv', 'survival');
+    C.focus.struct = { page, pend };
+    const sum = m => { const t = task(m, 'stress', 'stress'); return t && t.d && t.d.summary.structures_ok ? t.d.summary : null; };
+    const over = v => fmt(v, v < 3 ? 2 : 1) + ' × yield', ms = v => (isNum(v) ? fmt(v, Math.abs(v) < 10 ? 2 : 0) : 'not checked');
+    const minSf = m => { const s = sum(m), rq = (m.cfg.structures || {}).required_sf_yield; return s && isNum(s.min_sf_yield) ? { v: s.min_sf_yield, bad: !!rq && s.min_sf_yield < rq, rq } : null; };
+    const hot2 = (m, s, i, low) => Kt('Hot face there, 2-D', C.T(s.g.T_wg[i]), Kat(m, s.g.x_mm[i], 0, low));
+    const cutAt = f => (d, m) => { const x = f(m); if (x != null) K.cut(d, m, x); };
+    const most = m => { const s = fig(m); return s ? stX(m, s) : null; };
+    /* the stretches of the wall where the hot face is above yield */
+    const yields = (d, m) => { const s = fig(m); if (!s) return; let a = null; const l = s.g.x_mm.map((x, i) => [x, s.u[i]]).sort((p, q) => p[0] - q[0]); l.forEach(([x, u], i) => { if (u > 1 && a == null) a = x; if (a != null && (!(u > 1) || i === l.length - 1)) { K.face(d, m, a, u > 1 ? x : l[i - 1][0], K.HI, 4); a = null; } }); };
+    const creepT = m => { const sv = surv(m); return sv ? creepTop(sv) : null; };
+    const fatigueT = (m, low) => { const t = task(m, 'stress', 'stress'), s = sum(m); if (!s) return null; const f = t.d.fatigue; return Kt('Fatigue life', isNum(s.min_life) ? fmt(s.min_life, 0) + ' fires' : 'not checked', Kat(m, most(m) == null ? m.xt : most(m), 0, low), { bad: !!f && f.status === 'FAIL' }); };
+    const creepTag = (m, low) => { const c = creepT(m); return c ? Kt('Creep life used', pct(c.f), Kat(m, c.x, 0, low), { bad: c.f > 1 }) : waitS(m, 'Creep'); };
+    const V3W = { yes: 'survives', no: 'fails', 'cannot say': 'cannot say' }, verdict = r => (r.some(a => a.overall_asbuilt === 'no') ? 'no' : r.some(a => a.overall_asbuilt === 'cannot say') ? 'cannot say' : 'yes');
+    const firesTag = (m, low) => { const r = tfRows(m), t = m.task('tf', 'three_fires', { case: (C.stx && C.stx.tfCase) || 'asis' }), v = r && verdict(r); return Kt('Three fires, as built', v ? V3W[v] : t && t.busy ? 'calculating' : tfWhy(m) ? 'not checked' : 'not run', Kat(m, m.xt, full(m, m.xt), low), { bad: v === 'no' }); };
+
+    page('structure', m => { const sf = minSf(m), x = most(m), sv = surv(m), c = C.coolTags; return [sf ? Kt('Yield factor', fmt(sf.v, 2), Kat(m, x == null ? m.xt : x, 0), { bad: sf.bad }) : wait(m, 'Wall stress'), c && c.wall(m), sv ? Kt('Lowest pressure margin', ms(Math.min(sv.min_MS_proof, sv.min_MS_burst)), Kat(m, m.xt, full(m, m.xt), true), { bad: Math.min(sv.min_MS_proof, sv.min_MS_burst) < 0 }) : waitS(m, 'Pressure checks'), fatigueT(m, true), creepTag(m, true)]; }, cutAt(most));
+
+    page('5.1', m => { const M = meop(m), c = m.cfg.structures, x = m.L && loadX(m), pa = (m.cfg.operating.p_amb || 101325) / 1e5; if (M == null) return [Kt('MEOP', 'not given', Kat(m, m.xt, 0))];
+      return [Kt('MEOP', C.barT(M, 0, '(g)'), Kat(m, 0.75 * m.xmin, full(m, 0.75 * m.xmin))), Kt('Proof test', C.barT((c.proof_factor || 1.5) * M, 0, '(g)'), Kat(m, 0.4 * m.xmin, full(m, 0.4 * m.xmin))), Kt('Burst', C.barT((c.burst_factor || 2.5) * M, 0, '(g)'), Kat(m, m.xt, full(m, m.xt))), m.L ? Kt('Coolant, highest', bar(C.interp(m.L.x, m.L.p_bar, x)), Kat(m, x, m.wallAt(x), true)) : Kt('Coolant pressure', 'calculating', Kat(m, m.xt, 0, true)), m.L && Kt('Hot face there, 1-D', C.T(C.interp(m.L.x, m.L.T_wg, x)), Kat(m, x, 0, true)), Kt('Gas there', m.L ? bar(m.pwall(x)) : 'calculating', Kat(m, x, 0))]; },
+      (d, m) => { K.zone(d, m, m.xmin, m.xmax, m.wallAt, x => m.wallAt(x) + m.hAt(x), { w: 1.4 }); if (m.L) K.cut(d, m, loadX(m)); });
+
+    const stress = (m, second) => { const s = fig(m), sf = minSf(m); if (!s || !sf) return [wait(m, 'Wall stress')]; const x = stX(m, s), i = near(s.g.x_mm, x), g = s.g;
+      return [Kt('von Mises, hot face', MPa(g.vm_hot[i]), Kat(m, x, 0)), Kt('Yield there', MPa(g.sy_hot[i]), Kat(m, x, 0, true)), Kt('Yield factor, lowest', fmt(sf.v, 2), Kat(m, x, full(m, x)), { bad: sf.bad })].concat(second ? [Kt('From the outer wall', MPa(g.sigma_mis[i]), Kat(m, x, full(m, x), true)), Kt('Hot against cool side', MPa(g.sigma_th[i]), Kat(m, x, 0.5 * m.wallAt(x))), hot2(m, s, i)] : [hot2(m, s, i, true)]); };
+    page('5.2', m => stress(m), cutAt(most));
+    page('5.2/hot', m => stress(m, true), cutAt(most));
+    page('5.2/util', m => { const s = fig(m); if (!s) return [wait(m, 'Wall stress')]; const x = s.g.x_mm[s.top], i = s.top, u = s.u.filter(v => v != null), n = u.filter(v => v > 1).length;
+      return [Kt('Highest use', over(s.u[i]), Kat(m, x, 0)), Kt('Above yield at', n + ' of ' + u.length + ' stations', Kat(m, x, full(m, x), true)), Kt('At the throat', over(s.u[near(s.g.x_mm, m.xt)]), Kat(m, m.xt, 0, true)), hot2(m, s, i)]; }, yields);
+    page('5.2/bree', m => { const s = fig(m); if (!s) return [wait(m, 'Wall stress')]; const x = breeX(m, s), i = near(s.g.x_mm, x), g = s.g, X = g.bree_X[i], Y = g.bree_Y[i]; if (X == null || Y == null) return [wait(m, 'Bree point')];
+      return [Kt('Region', region(X, Y), Kat(m, x, 0)), Kt('Pressure, X', fmt(X, 2), Kat(m, x, full(m, x), true)), Kt('Thermal, Y', fmt(Y, 2), Kat(m, x, m.wallAt(x))), g.melan_hot[i] && Kt('Melan ratio', fmt(g.melan_hot[i], 2), Kat(m, x, 0, true)), hot2(m, s, i)]; }, cutAt(m => { const s = fig(m); return s ? breeX(m, s) : null; }));
+    page('5.2/printed', m => { const sv = surv(m), c = m.cfg.structures.printed || 'wrought', one = (n, v, low) => Kt(n, ms(v), Kat(m, m.xt, full(m, m.xt), low), { bad: v < 0 });
+      return [Kt('Condition', PRN[c] || c, Kat(m, 0.5 * m.xmin, 0)), sv ? one('Proof margin, lowest', sv.min_MS_proof) : waitS(m, 'Pressure checks'), sv && one('Burst margin, lowest', sv.min_MS_burst, true), Kt('Strength used both ways', 'axial and hoop', Kat(m, m.xt, 0, true))]; }, cutAt(m => m.xt));
+
+    page('5.4', m => [fatigueT(m) || wait(m, 'Fatigue life'), creepTag(m), firesTag(m), Kt('Fires required', fmt(fires(m), 0), Kat(m, m.xmin * 0.6, 0, true))], (d, m) => { const x = most(m), c = creepT(m); if (x != null) K.cut(d, m, x); if (c) K.cut(d, m, c.x); });
+    page('5.4/fires', m => { const r = tfRows(m), one = ([n, x], k) => { if (x == null || !m.L) return null; const l = r && r.filter(a => a.station === (k ? 'hottest' : 'throat')), v = l && l.length && verdict(l); return Kt(n + (v ? '' : ', 1-D'), v ? V3W[v] + ', ' + C.T(C.interp(m.L.x, m.L.T_wg, x)) + ' 1-D' : C.T(C.interp(m.L.x, m.L.T_wg, x)), Kat(m, x, 0, !!k), { bad: v === 'no' }); };
+      return [firesTag(m)].concat(tfX(m).map(one), Kt('Burn', fmt((m.cfg.transient || {}).burn || 5, 1) + ' s, three times', Kat(m, m.xmin * 0.6, 0, true))); }, (d, m) => tfX(m).forEach(([, x]) => { if (x != null) K.cut(d, m, x); }));
+    page('5.4/life', m => { const c = creepT(m); return [fatigueT(m) || wait(m, 'Fatigue life'), creepTag(m), Kt('Fires required', fmt(fires(m), 0), Kat(m, m.xmin * 0.6, 0, true)), c && m.t2 && wait2(m, c)]; }, (d, m) => { const c = creepT(m); if (c) K.cut(d, m, c.x); const x = most(m); if (x != null) K.cut(d, m, x); });
+    const wait2 = (m, c) => { const s = fig(m); return s ? hot2(m, s, near(s.g.x_mm, c.x), true) : null; };
+
+    page('5.6', m => { const s = fig(m), sf = minSf(m); if (!s) return [wait(m, 'Wall stress')]; const x = s.g.x_mm[s.top], vm = Math.max(...s.g.vm_hot.filter(v => v != null)), xv = s.g.x_mm[s.g.vm_hot.indexOf(vm)];
+      return [Kt('von Mises, highest', MPa(vm), Kat(m, xv, 0)), Kt('Highest use', over(s.u[s.top]), Kat(m, x, full(m, x))), m.L && Kt('Hot wall, highest, 1-D', C.T(Math.max(...m.L.T_wg)), Kat(m, m.L.x[m.L.T_wg.indexOf(Math.max(...m.L.T_wg))], 0, true)), Kt('Outer wall', C.mmT(m.shellT, 2), Kat(m, m.xmin * 0.5, full(m, m.xmin * 0.5)))]; }, cutAt(most));
+  }
 })(CAE);

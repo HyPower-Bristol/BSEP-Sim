@@ -22,11 +22,10 @@
 .natpage .optrow{display:flex;gap:18px;padding:4px 0}
 .runhd{font-weight:600;padding:10px 2px 0;color:var(--mod)}
 /* study board */
-.tpls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:4px 0}
-.tpl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:7px 9px;border:1px solid #b9bcc3;background:#fff;border-radius:2px;min-height:78px}
-.tpl:hover{border-color:#4a5568;background:#f5f6f8}
-.tpl.on{border-color:var(--rule);box-shadow:inset 3px 0 0 var(--rule);background:var(--band)}
-.tpl b{font-weight:600;font-size:12px}.tpl span{color:var(--ink3);font-size:11px}
+.tpls{display:flex;flex-wrap:wrap;gap:4px;padding:8px 0 2px}.tpls .bt.on{background:var(--band);box-shadow:inset 3px 0 0 var(--rule)}
+.plan{border:0;display:block;overflow-x:auto}.plan svg{display:block;color:var(--ink2)}
+.natpage details.panelbox>summary{cursor:pointer;font-weight:600;padding:4px 2px;color:var(--mod)}
+.dt.solve td{vertical-align:middle;border:0;padding:3px 4px}.dt.solve input{width:84px;height:22px;border:1px solid #b9bcc3;text-align:right;padding:0 4px}
 table.board{width:100%;border-collapse:collapse;table-layout:fixed}
 table.board th{font-weight:600;font-size:11px;color:var(--ink2);text-align:left;padding:3px 4px}
 table.board thead th{text-align:center}
@@ -68,7 +67,7 @@ table.board .seg button:first-child{margin-top:0}
 .grow{display:flex;gap:6px;align-items:center;padding:2px 0}.grow select{flex:1;min-width:0}
 .gl-list{display:flex;flex-direction:column;gap:4px;padding-bottom:4px}
 .rowf{display:flex;gap:8px;align-items:center;padding:3px 0}.rowf label{color:var(--ink3);min-width:44px}
-.wil{display:grid;grid-template-columns:1fr;gap:2px;padding:2px 0 6px;max-height:190px;overflow:auto}.wil label{display:flex;gap:6px;align-items:center}
+.wil{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:2px 0 6px}.wil label{display:flex;gap:6px;align-items:center}
 .pbar{height:8px;background:#e3e5e9;border:1px solid #c7c9ce;min-width:70px}.pbar i{display:block;height:100%;background:var(--st-run)}
 table.runs td,table.runs th{padding:3px 5px}
 table.runs td em{display:block;font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -84,9 +83,6 @@ td.mc b{display:block;font-size:13px;font-weight:600}td.mc span{display:block;fo
 td.mc.over{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.7) 0,rgba(255,255,255,.7) 3px,transparent 3px,transparent 6px);border-color:var(--crit)}
 td.mc.best{outline:2.5px solid var(--ink);outline-offset:-1px}
 td.mc.na{background:#f1f2f4;color:#999}
-.loop{display:flex;align-items:center;gap:10px;padding:8px 2px 12px;flex-wrap:wrap}
-.lbox{border:1px solid var(--rule);padding:6px 12px;font-weight:600;min-width:130px}.lbox em{display:block;font-weight:400;font-style:normal;color:var(--ink3);font-size:11px}
-.larr{color:var(--ink3);font-size:11.5px}.larr.back{flex-basis:100%;border-top:1px dashed #aab;padding-top:6px;margin-top:2px}
 /* results */
 .pn{margin-bottom:2px}
 .hprobe{position:absolute;pointer-events:none;background:#fffbe0;border:1px solid #777;padding:2px 7px;font-size:11.5px;z-index:4;white-space:nowrap}
@@ -108,7 +104,7 @@ td.mc.na{background:#f1f2f4;color:#999}
 .banner.ok{border-color:#a9d3b0;background:#f0f9f1;color:#1d5a2a}
 .vers{margin-top:0}
 .wk[data-wkgo]{cursor:pointer}
-@media (max-width:1250px){.tpls{grid-template-columns:repeat(3,minmax(0,1fr))}.kstrip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1250px){.kstrip{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .dt tr.chg td{background:#fff8e6}
 .vftable{overflow-x:auto}
 /* Results > Solver runs */

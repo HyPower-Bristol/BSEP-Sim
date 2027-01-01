@@ -51,8 +51,8 @@
     if (A.mode !== 'test' || A.tab !== 'model') { renderTree0(); return; }
     qa('.tabs button').forEach(b => b.classList.toggle('on', b.id === 'tabModel'));
     qa('.tabs button').forEach(b => { const off = b.id !== 'tabModel'; b.disabled = off; b.title = off ? 'Studies and Results are in Design mode' : ''; });
-    q('#ltb').innerHTML = '<button class="ib" title="Collapse all" id="collapseAll">' + ico('fit') + '</button><span class="md">' + H((A.frozen && A.frozen.name) || 'no frozen copy') + '  (frozen copy)</span>';
-    let h = ROW('troot', H((A.frozen && A.frozen.name) || 'model') + ' (frozen)', 'bc', 0, false, null, 'open');
+    q('#ltb').innerHTML = '<button class="ib" title="Collapse all" id="collapseAll">' + ico('fit') + '</button><span class="md">' + H((A.frozen && A.frozen.name) || 'no frozen copy') + (A.frozen ? '  (frozen copy)' : '') + '</span>';
+    let h = ROW('troot', (A.frozen ? H(A.frozen.name) + ' (frozen)' : 'no frozen copy yet'), 'bc', 0, false, null, 'open');
     TM.TREE.forEach(n => { const cur = A.node === n.id; h += ROW(n.id, n.id + '  ' + n.label, ICON[n.id], 1, cur && (!TM.sub || TM.sub === n.id), nodeStatus(n.id), n.kids.length ? (cur ? 'open' : 'closed') : ''); if (cur) n.kids.forEach(k => { h += ROW(k[0], k[0] + '  ' + k[1], 'xy', 2, TM.sub === k[0], null, ''); }); });
     q('#tree').innerHTML = h;
     q('#collapseAll').onclick = () => { };
@@ -62,7 +62,7 @@
   TM.select = id => {
     id = String(id); const top = id.split('.')[0], n = TM.TREE.find(x => x.id === top); if (!n) return;
     const same = A.node === top; A.node = top; TM.sub = id === top ? null : id;
-    if (!same) { C.renderContent(); C.pageRefresh(true); }
+    if (!same) { window.scrollTo(0, 0); C.renderContent(); C.pageRefresh(true); } else C.drawView();
     C.renderCtx(); C.renderTree();
     const k = n.kids.find(x => x[0] === id); if (k) setTimeout(() => { const el = q('#' + k[2]); if (el) C.scrollToEl(el); }, 40);
   };
@@ -178,11 +178,14 @@
     if (A.mode !== 'test') { rc0(); TM.afterDesign(); return; }
     C.clearCharts(); C.onCursor(cursorFn); C.renderHead(); const c = q('#content'); if (!c) return; c.scrollTop = 0; TM.specs = {};
     const n = TM.nodes[A.node] || TM.nodes.T0;
-    if (!A.frozen && A.node !== 'T0') A.node = 'T0';
-    q('#body').innerHTML = A.frozen || A.node === 'T0' ? (TM.nodes[A.node] || n).html() : ''; C.mountTop();
+    if (!A.frozen && A.node !== 'T0') { q('#body').innerHTML = TM.blocked(); C.mountTop(); return; }
+    q('#body').innerHTML = (TM.nodes[A.node] || n).html(); C.mountTop();
     if (n.after) n.after(); TM.update();
   };
-  TM.update = () => { if (A.mode !== 'test') return; const n = TM.nodes[A.node]; const bn = q('#tmBanner'); if (bn) bn.innerHTML = TM.frameHTML(); if (n && n.update) { try { n.update(); } catch (e) { console.error(e); } } };
+  /* a page without a frozen copy: why it waits, what it will show, and the way on */
+  const SHOWS = { T1: 'the flows, thrust, pressures and hot wall of one fire on the hardware as built, each against its limit', T2: 'where chamber pressure and O/F may be set, and the limit that is met first', T3: 'the planned fires, the red lines with their sources, the sensors and the limits of the stand', T4: 'one page to print for the test day', T5: 'the water flow of each circuit against its pressure drop, and the CdA from a measurement', T6: 'a measured fire against its prediction', T7: 'the values inferred from a measured fire, to accept or reject', T8: 'this fire against the limits of a stand, and the readings to expect', T9: 'the traces of a test file and the steady window', T10: 'the readings of a running test against the prediction' };
+  TM.blocked = () => { const off = C.freezeOff(), n = TM.TREE.find(x => x.id === A.node); return '<div class="xy solo"><div class="lcol">' + TM.card('sec-frozen', 'frozen-copy', H(n.label) + ' waits for a frozen copy', '', '<div>Test mode works on a design that no longer changes, so that the numbers of the test day belong to the hardware that was built. This page then shows ' + SHOWS[A.node] + '.</div><div class="act"><button class="bt sm def" id="tmFreeze"' + (off ? ' disabled' : '') + '>Freeze now</button><span class="hint">' + (off ? H(off) : 'Keeps a copy of ' + H(engine.cfg.name || 'the open design') + '. The design itself stays open to changes.') + '</span></div>') + '</div></div>'; };
+  TM.update = () => { if (A.mode !== 'test' || !A.frozen && A.node !== 'T0') return; const n = TM.nodes[A.node]; const bn = q('#tmBanner'); if (bn) bn.innerHTML = TM.frameHTML(); if (n && n.update) { try { n.update(); } catch (e) { console.error(e); } } };
   const rh0 = C.renderHead;
   C.renderHead = () => {
     rh0(); const pg = q('#page'); if (pg) pg.classList.toggle('tm', A.mode === 'test');
@@ -192,7 +195,7 @@
   document.addEventListener('click', e => {
     if (e.target.closest('#tmFork')) TM.fork();
     const o = e.target.closest('[data-tmopen]'); if (o) TM.open(o.dataset.tmopen).then(() => { A.node = 'T0'; redrawAll(); }).catch(x => C.log(x.message, 'e'));
-    if (e.target.closest('#tmFreeze')) C.freeze().then(r => { if (r && A.mode === 'test') { A.mode = 'opening'; C.setMode('test'); } });      /* the copy just made is opened */
+    if (e.target.closest('#tmFreeze')) C.freeze().then(r => { if (r && A.mode === 'test') { const id = A.node; A.mode = 'opening'; C.setMode('test').then(() => { if (id !== 'T0') TM.select(id); }); } });      /* the copy just made is opened */
   });
   /* refresh hook: main.js calls TM.update() after each result */
 

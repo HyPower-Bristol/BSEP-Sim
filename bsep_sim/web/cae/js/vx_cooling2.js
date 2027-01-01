@@ -95,7 +95,7 @@
   V.add('4.4', [path, jacket3, ringSec]);
 
   /* ================================================ 4.2 gas side ================================================ */
-  const gasStack = { id: 'gasstack', title: 'From the gas into the coolant', sub: m => (m.L ? where(m) + ', gas film not to scale' : ''), h: 340, at: true, noScale: true, box: wallBox,
+  const gasStack = { id: 'gasstack', title: 'From the gas into the coolant', sub: m => (m.L ? where(m) + ', 1-D run, gas film not to scale' : ''), h: 340, at: true, noScale: true, box: wallBox,
     draw(d, m) {
       if (!m.L) return need; const t = figT(m); if (state(t)) return state(t); const x = st(m), f = t.d, TK = v => KIND.T.to(v), Taw = fig(f, 'T_aw', x), a = at(m, 'T_wg', x), b = at(m, 'T_wc', x), c = at(m, 'T_b', x), tw = m.wallAt(x), h = m.hAt(x), film = tw * 1.6, x0 = -film * 1.9, x1 = tw + h * 0.6, dep = m.cfg.deposit && m.cfg.deposit.thickness, small = d.W < 520;
       d.frame(x0, TK(c) - (TK(Taw) - TK(c)) * 0.12, x1, TK(Taw) + (TK(Taw) - TK(c)) * 0.12, { free: true, pad: [24, 24, small ? 88 : 40, 54] }); box(d, x0, d.y0, -film, d.y1, V.COL.gas); box(d, -film, d.y0, 0, d.y1, '#f6dcc3'); box(d, 0, d.y0, tw, d.y1, d.hatch(V.COL.liner), { f: 'liner' }); box(d, tw, d.y0, x1, d.y1, V.COL.fluid);
@@ -220,14 +220,14 @@
       d.textPx(d.X(t) + (d.X(t) > d.W - 110 ? -8 : 8), d.Y(1.06), fmt(t, 2) + ' s', { a: d.X(t) > d.W - 110 ? 'end' : 'start', b: 1 });
       d.textPx(d.W - 6, 14, d.W < 520 ? 'Dashed: coolant flow' : 'Solid: chamber pressure. Dashed: coolant flow', { a: 'end', c: 'soft' });
     } });
-  const momentSec = { id: 'moment', title: 'Wall at the moment picked', sub: m => (tr(m) && m.L ? 'at the station, ' + where(m) : ''), h: 320, wide: true, at: true, box: wallBox,
+  const momentSec = { id: 'moment', title: 'Wall at the moment picked', sub: m => (tr(m) && m.L ? 'at the station, ' + where(m) + ', 1-D' : ''), h: 320, wide: true, at: true, box: wallBox,
     draw(d, m) {
       const s = trState(m); if (s) return s; if (!m.L) return need; const r = tr(m), p = phase(r), t = pick('all', r, hotT(r, m)), i = frameAt(r, t), x = st(m), [a, b, c, o] = ['T_wg', 'T_wc', 'T_b', 'T_co'].map(k => row(r, k, i, x));
       const cc = cellAt(d, m, x, { pad: [34, 60, 18, 60], n: 1, gas: 0.9, liner: col(m, (a + b) / 2), fill: () => col(m, c), shell: col(m, o) }); if (!cc) return need; const e = cc.half * cc.r;
       d.note(...cc.at(-e * 0.4, 0, 0), -14, 26, 'Hot face ' + T(a), { f: 'lim' }); d.note(...cc.at(-cc.w * 0.4, cc.tw, 0), -40, 6, 'Channel side ' + T(b)); d.text(...cc.at(0, cc.tw + cc.h * 0.45, 0), T(c), { b: 1 }); d.note(...cc.at(e * 0.5, cc.tw + cc.h + cc.co * 0.6, 0), 30, -18, 'Outer wall ' + T(o));
       d.textPx(6, 16, fmt(r.frames.t[i], 2) + ' s, chamber ' + fmt(100 * r.frames.pc_n[i], 0) + ' %', { a: 'start', b: 1 });
     } };
-  const momentRun = { id: 'momentx', title: 'Hot wall at that moment', noScale: true, sub: () => 'liner drawn 4× thick', h: 320, wide: true, x: true, box: engineBox,
+  const momentRun = { id: 'momentx', title: 'Hot wall at that moment', noScale: true, sub: () => '1-D, liner drawn 4× thick', h: 320, wide: true, x: true, box: engineBox,
     draw(d, m) {
       const s = trState(m); if (s) return s; const r = tr(m), t = pick('all', r, hotT(r, m)), i = frameAt(r, t), w = x => 4 * m.wallAt(x), X = r.frames.x_mm, T_ = r.frames.T_wg[i];
       d.frame(m.xmin, 0, m.xmax, m.rAt(m.xmin) + w(m.xmin), { pad: [46, 20, 30, 20] }); d.axis(); strip(d, m, () => 0, w, x => col(m, along(X, T_, x)), 'wl'); outline(d, m, m.rAt, { c: 'ink' }); outline(d, m, x => m.rAt(x) + w(x), { c: 'ink', w: 0.8 });
@@ -240,7 +240,7 @@
   const MOMS = ['#94a3b8', '#3b7dd8', '#16a34a', '#d97706', '#b91c1c'];
   const moments = (r, up) => { const p = phase(r), end = r.t[r.t.length - 1]; return up ? [0.15, 0.35, 0.6, 1].map(u => u * p.up).concat([Math.min(end, p.up + 1)]) : [p.cut, p.cut + 0.2, p.cut + 0.6, Math.min(end, p.cut + 1.5), end]; };
   const times = (d, sets) => { const step = Math.min(74, (d.W - 8) / sets.length), dash = Math.min(14, step - 48); sets.forEach((z, j) => { const px = 6 + j * step; d.raw('<path d="M' + px + ' 12h' + dash + '" stroke="' + MOMS[j] + '" stroke-width="3"/>'); d.textPx(px + dash + 3, 16, fmt(z.t, 2) + ' s', { a: 'start', sz: 11 }); }); };
-  const depthView = (id, up) => ({ id: 'depth-' + id, title: 'Through the wall at the station', sub: m => (m.L ? where(m) : ''), h: 340, at: true, noScale: true, box: wallBox,
+  const depthView = (id, up) => ({ id: 'depth-' + id, title: 'Through the wall at the station', sub: m => (m.L ? where(m) + ', 1-D' : ''), h: 340, at: true, noScale: true, box: wallBox,
     draw(d, m) {
       const s = trState(m); if (s) return s; if (!m.L) return need; const r = tr(m), x = st(m), tw = m.wallAt(x), h = m.hAt(x), co = m.shellT, ms = moments(r, up), TK = v => KIND.T.to(v);
       const sets = ms.map(t => { const i = frameAt(r, t); return { t: r.frames.t[i], v: ['T_wg', 'T_wc', 'T_b', 'T_co'].map(k => TK(row(r, k, i, x))) }; }), all = sets.flatMap(z => z.v), [y0, y1] = span(all, 0.16), X1 = tw + h + co, x0 = -0.3 * tw;
@@ -251,7 +251,7 @@
       d.textPx(d.X(tw / 2), d.Y(y0) - 8, 'Liner', {}); d.textPx(d.X(tw + h / 2), d.Y(y0) - 8, 'Coolant', {}); d.textPx(d.X(tw + h + co / 2), d.Y(y0) - 8, 'Outer wall', {});
       const L = lim(m); if (L && TK(L) < y1) { d.path([[0, TK(L)], [tw, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.textPx(d.X(tw) + 4, d.Y(TK(L)) - 5, 'Limit ' + T(L), { a: 'start', c: 'bad' }); }
     } });
-  const runView = (id, up) => ({ id: 'run-' + id, title: 'Hot wall along the engine', sub: () => 'at the same moments, engine wall below', h: 340, x: true, noScale: true, box: engineBox,
+  const runView = (id, up) => ({ id: 'run-' + id, title: 'Hot wall along the engine', sub: () => '1-D, at the same moments, engine wall below', h: 340, x: true, noScale: true, box: engineBox,
     draw(d, m) {
       const s = trState(m); if (s) return s; const r = tr(m), ms = moments(r, up), TK = v => KIND.T.to(v), X = r.frames.x_mm, sets = ms.map(t => { const i = frameAt(r, t); return { t: r.frames.t[i], v: r.frames.T_wg[i].map(TK), wc: r.frames.T_wc[i] }; });
       const all = sets.flatMap(z => z.v), [a, b] = span(all, 0.06), y0 = a - (b - a) * 0.28, y1 = b + (b - a) * 0.08; chart(d, m.xmin, y0, m.xmax, y1, { x: 'x from the throat, ' + ku('Lmm'), y: ku('T'), fx: v => String(+KIND.Lmm.to(v / 1e3).toPrecision(3)) }, [46, 16, 44, 54]); ghost(d, m, y0, (a - y0) * 0.9);
@@ -298,7 +298,7 @@
       const mm = Object.assign({}, m, { t1: Object.assign({}, m.t1, { circuits: [Object.assign({}, m.t1.circuits[0], { sections: sec })] }) });
       const over = r.limit_K && r.T_wg > r.limit_K, c = cellAt(d, mm, 0, { pad: [44, 20, 46, 20], n: 3, gas: 0.5, liner: col(m, r.T_wg) }); if (!c) return need;
       d.textPx(d.W / 2, 18, n.lab + ' ' + sig(n.kind ? KIND[n.kind].to(val) : val, 4) + (n.unit ? (n.unit === '°' ? '' : ' ') + n.unit : '') + (which === 'mid' ? ', this design' : ''), { b: 1, f: n.f });
-      d.textPx(d.W / 2, d.H - 24, 'Hot wall ' + T(r.T_wg) + (over ? ', over the limit' : ''), { b: 1, c: over ? 'bad' : 'ink', f: 'lim' }); d.textPx(d.W / 2, d.H - 8, 'Jacket drop ' + P(r.jacket_dp) + (which === 'mid' && near.x !== cur && isFinite(cur) ? ' (nearest run ' + sig(n.kind ? KIND[n.kind].to(near.x) : near.x, 3) + ')' : ''), { c: 'soft' });
+      d.textPx(d.W / 2, d.H - 24, 'Hot wall, 1-D ' + T(r.T_wg) + (over ? ', over the limit' : ''), { b: 1, c: over ? 'bad' : 'ink', f: 'lim' }); d.textPx(d.W / 2, d.H - 8, 'Jacket drop ' + P(r.jacket_dp) + (which === 'mid' && near.x !== cur && isFinite(cur) ? ' (nearest run ' + sig(n.kind ? KIND[n.kind].to(near.x) : near.x, 3) + ')' : ''), { c: 'soft' });
     } });
   V.add('4.7/sweep', [swSec('lo', 'lo', 'Lowest value'), swSec('mid', 'mid', 'This design'), swSec('hi', 'hi', 'Highest value')]);
 
@@ -315,7 +315,10 @@
       const dv = v => (v > 0 ? '+' : v < 0 ? '-' : '') + C.dT(Math.abs(v), Math.abs(v) < 10 ? 1 : 0), left = ['gas', 'liner', 'width', 'tin'], shown = rows.filter(z => PART[z.r.input] && Math.abs(z.v) >= 0.05), side = { l: [], r: [] };
       shown.slice(0, 8).forEach((z, i) => (left.includes(PART[z.r.input]) && side.l.length < 5 ? side.l : side.r).push([z, i]));
       if (small) { shown.slice(0, 8).forEach((z, i) => { const y = d.H - 172 + i * 19, to = P_[PART[z.r.input]], at_ = [d.X(to[0]) + ((i % 3) - 1) * 14, d.Y(to[1]) + (PART[z.r.input] === 'gas' ? (i % 2) * 16 - 8 : 0)]; d.textPx(10, y, (i + 1) + '. ' + (SHORT[z.r.input] || z.r.input_label), { a: 'start', b: i < 3 ? 1 : 0 }); d.textPx(d.W - 10, y, dv(z.v), { a: 'end', b: i < 3 ? 1 : 0 }); d.textPx(at_[0], at_[1], String(i + 1), { b: 1, c: i < 3 ? 'mod' : 'ink' }); }); d.textPx(10, d.H - 6, 'Numbers on the part, largest change first', { a: 'start', c: 'soft' }); return; }
-      [['l', 10, 'start'], ['r', d.W - 10, 'end']].forEach(([k, px, a]) => side[k].forEach(([z, i], j) => { const y = 40 + j * (d.H - 80) / Math.max(1, side[k].length - 1 || 1), t = (i + 1) + '. ' + (SHORT[z.r.input] || z.r.input_label) + ' ' + dv(z.v), to = P_[PART[z.r.input]], f = { liner: 'wl', width: 'wth', height: 'hth', count: 'n', rough: 'ra', tin: 'tin' }[PART[z.r.input]] || ''; d.textPx(px, y, t, { a, b: i < 3 ? 1 : 0, f }); if (!d.other) { const x0 = k === 'l' ? 14 + 230 : d.W - 244; d.path([inv(d, x0, y - 4), to], { c: i < 3 ? 'mod' : 'soft', w: Math.max(1, 5 * Math.abs(z.v) / Math.abs(shown[0].v)), same: true, f }); } }));
+      const yAt = (k, j) => 40 + j * (d.H - 80) / Math.max(1, side[k].length - 1), lead = (k, z, j) => { const to = P_[PART[z.r.input]]; return [[k === 'l' ? 244 : d.W - 244, yAt(k, j) - 4], [d.X(to[0]), d.Y(to[1])]]; };
+      const perms = l => (l.length < 2 ? [l] : l.flatMap((v, i) => perms(l.filter((_, j) => j !== i)).map(p => [v, ...p]))), turn = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])), cross = ([a, b], [c_, e_]) => turn(a, b, c_) * turn(a, b, e_) < 0 && turn(c_, e_, a) * turn(c_, e_, b) < 0;
+      let best = Infinity, order = side; perms(side.l).forEach(l => perms(side.r).forEach(r => { const ls = l.map(([z], j) => lead('l', z, j)).concat(r.map(([z], j) => lead('r', z, j))); let n = 0; ls.forEach((a, i) => ls.slice(i + 1).forEach(b => { if (cross(a, b)) n++; })); if (n < best) { best = n; order = { l, r }; } }));
+      [['l', 10, 'start'], ['r', d.W - 10, 'end']].forEach(([k, px, a]) => order[k].forEach(([z, i], j) => { const y = yAt(k, j), t = (i + 1) + '. ' + (SHORT[z.r.input] || z.r.input_label) + ' ' + dv(z.v), to = P_[PART[z.r.input]], f = { liner: 'wl', width: 'wth', height: 'hth', count: 'n', rough: 'ra', tin: 'tin' }[PART[z.r.input]] || ''; d.textPx(px, y, t, { a, b: i < 3 ? 1 : 0, f }); if (!d.other) { d.path([inv(d, k === 'l' ? 244 : d.W - 244, y - 4), to], { c: i < 3 ? 'mod' : 'soft', w: Math.max(1, 5 * Math.abs(z.v) / Math.abs(shown[0].v)), same: true, f }); } }));
       d.textPx(d.W / 2, d.H - 6, 'Line width follows the size of the change. Steps as in the table below', { c: 'soft' });
     } };
   V.add('4.7/sens', [sensSec]);
@@ -392,7 +395,7 @@
 
   /* ================================================ 4.9 coating ================================================ */
   const coatRes = m => { if (!m.cfg.coating) return null; const t = optsT(m); return t && t.d && t.d.coating; };
-  const coatStack = { id: 'coatstack', title: 'Wall as a stack', sub: m => (m.L ? where(m) + ', to scale' + (m.cfg.coating ? '' : ', no coating in this design') : ''), h: 340, at: true, noScale: true, box: wallBox,
+  const coatStack = { id: 'coatstack', title: 'Wall as a stack', sub: m => (m.L ? where(m) + ', 1-D, to scale' + (m.cfg.coating ? '' : ', no coating in this design') : ''), h: 340, at: true, noScale: true, box: wallBox,
     draw(d, m) {
       if (!m.L) return need; const x = st(m), ct = m.cfg.coating, r = coatRes(m); if (ct && !r) return state(optsT(m)) || wait;
       const dep = (m.cfg.deposit && m.cfg.deposit.thickness || 0) * 1e3, tc = ct ? ct.thickness * 1e3 : 0, tw = m.wallAt(x), h = m.hAt(x), TK = v => KIND.T.to(v), gas = (tw + tc + dep) * 0.35, x0 = -tc - dep - gas, x1 = tw + Math.min(h, tw * 1.2);
@@ -458,7 +461,7 @@
       d.path(xs.map(x => [x, m.rAt(x)]), { c: 'ink' }); d.path(xs.map(x => [x, m.rAt(x) + w(x)]), { c: 'ink', w: 0.8 });
       [-1, 1].forEach(s => { const p = xh + s * 0.1 * m.rt, q = xh + s * 0.8 * m.rt; if (q > a && q < b) arrow(d, [p, m.rAt(p) + w(p) / 2], [q, m.rAt(q) + w(q) / 2], 'var(--ink)', 2.5, 'o_sax'); });
       const t = optsT(m), S = t && t.d && t.d.summary, on = (m.cfg.screens || {}).axial_conduction && S && S.axial_T_peak_1d != null;
-      d.note(xh, m.rAt(xh) + w(xh), 0, -30, 'Hottest ' + T(at(m, 'T_wg', xh)), {});
+      d.note(xh, m.rAt(xh) + w(xh), 0, -30, 'Hottest, 1-D ' + T(at(m, 'T_wg', xh)), {});
       d.textPx(d.W / 2, 16, on ? 'Peak ' + T(S.axial_T_peak_1d) + ' without, ' + T(S.axial_T_peak_screen) + ' with conduction along the wall (drop ' + C.dT(S.axial_peak_drop, 1) + ')' : 'Conduction along the wall is not worked out', { b: 1, f: 'o_sax' });
     } };
   V.add('4.10', [axial, bendView, swirl]);
@@ -490,7 +493,7 @@
     draw(d, m) {
       if (!m.L) return need; const t = tcT(m); if (state(t)) return state(t); const rd = t.d.readings, x = rd[0].x_mm, c = cellAt(d, m, x, { pad: [20, 130, 20, 40], n: 1, gas: 0.6 }); if (!c) return need;
       rd.forEach((r, i) => { const u = (r.s_mm || 0), p = c.at(u, r.depth_mm, 0); d.path([c.at(u, c.H + 0.4, 0), p], { c: '#6b7280', w: 1.4, same: true }); d.circle(p[0], p[1], 5 / d.s, { fill: '#ffd23f', c: 'ink' }); d.textPx(d.X(p[0]) - 9, d.Y(p[1]) + 4, 'TC' + (i + 1), { a: 'end' }); d.note(p[0], p[1], 50, ((rd.length - 1) / 2 - i) * 22 + 4, T(r.reading_K), {}); });
-      d.note(...c.at(-c.half * c.r * 0.5, 0, 0), -10, 28, 'Hot face there ' + T(rd[0].T_wg_K), {});
+      d.note(...c.at(-c.half * c.r * 0.5, 0, 0), -10, 28, 'Hot face there, ' + (rd[0].model === '2d' ? '2-D ' : '1-D ') + T(rd[0].T_wg_K), {});
       d.dim(c.at(-c.half * c.r, 0, 0), c.at(-c.half * c.r, c.tw, 0), -10, C.mmT(c.tw, 2), { f: 'wl', along: 'y', side: -1 });
       d.textPx(6, 14, (d.W < 420 ? 'Depths ' : 'Depths from the hot face: ') + rd.map(r => C.mmT(r.depth_mm, 2)).join(', '), { a: 'start', c: 'soft' });
     } };
@@ -498,13 +501,109 @@
     draw(d, m) {
       if (!m.L) return need; const t = tcT(m); if (state(t)) return state(t); const rd = t.d.readings, TK = v => KIND.T.to(v), tol = +(A.tc && A.tc.tol) || 0, all = rd.flatMap(r => [r.reading_K, r.T_wg_K, r.reading_1d_K || r.reading_K]).map(TK), [a, b] = span(all, 0.14), n = rd.length;
       d.frame(a, 0, b, n + 0.6, { free: true, pad: [30, 30, 44, 60] }); d.ticks({ x: ku('T') });
-      const hf = TK(rd[0].T_wg_K); d.path([[hf, 0], [hf, n + 0.1]], { c: 'bad', w: 2 }); txt(d, hf, n + 0.3, 'Hot face ' + T(rd[0].T_wg_K), { c: 'bad' });
+      const hf = TK(rd[0].T_wg_K); d.path([[hf, 0], [hf, n + 0.1]], { c: 'bad', w: 2 }); txt(d, hf, n + 0.3, 'Hot face, ' + (rd[0].model === '2d' ? '2-D ' : '1-D ') + T(rd[0].T_wg_K), { c: 'bad' });
       rd.forEach((r, i) => { const y = n - i - 0.5, v = TK(r.reading_K); d.textPx(8, d.Y(y) + 4, 'TC' + (i + 1), { a: 'start' }); d.path([[v, y], [hf, y]], { c: 'soft', dash: '3 3' }); d.circle; d.path([[v, y - 0.18], [v, y + 0.18]], { c: TCC, w: 4 }); d.textPx(d.X(Math.min(v, TK(r.reading_1d_K || r.reading_K))) - 8, d.Y(y) + 4, T(r.reading_K), { a: 'end', b: 1 }); d.textPx((d.X(v) + d.X(hf)) / 2, d.Y(y) - 6, C.dT(r.T_wg_K - r.reading_K, 0) + ' below', { c: 'soft' });
         if (r.reading_1d_K != null) { const w = TK(r.reading_1d_K); d.path([[w, y - 0.14], [w, y + 0.14]], { c: '#6b7280', w: 2 }); d.textPx(d.X(w), d.Y(y) + 24, '1-D ' + T(r.reading_1d_K), { c: 'soft', sz: 11 }); } });
     } };
   const tc3 = { id: 'tc3', title: 'On the engine', sub: () => '3-D, drag to turn', h: 300, box: engineBox,
     cad: m => { if (!m.L) return need; const t = tcT(m); if (state(t)) return state(t); const rd = t.d.readings, x = rd[0].x_mm, r = m.rAt(x), pins = rd.map((q, i) => { const a = (50 + i * 22) * Math.PI / 180, dir = [0, Math.cos(a), Math.sin(a)], P_ = v => [x, v * dir[1], v * dir[2]]; return V.solid.bar(P_(r + q.depth_mm), P_(top(m, x) + 12), 1.1, 0, { n: 24 }); });
-      return { look: [30, 28], at: [x - 2 * m.rt, 0, 0], span: 7.5 * m.rt, hide: ['inj'], field: 'wall_t', solids: () => pins.map((p, i) => Object.assign({ id: 'pin' + i, key: x + '-' + rd[i].depth_mm + '-' + r, paint: [0.95, 0.75, 0.15] }, p)) }; },
-    draw(d, m) { const t = tcT(m); if (!t || !t.d || !m.L) return; const x = t.d.readings[0].x_mm, r = top(m, x) + 12, a = 50 * Math.PI / 180; d.note(...d.at([x, r * Math.cos(a), r * Math.sin(a)]), -30, -24, t.d.readings.length + ' thermocouples', {}); } };
+      return { look: [62, 20], at: [x, 0, 0], span: 2 * (top(m, x) + 14), hide: ['inj'], cross: x, field: 'wall_t', solids: () => pins.map((p, i) => Object.assign({ id: 'pin' + i, key: x + '-' + rd[i].depth_mm + '-' + r, paint: [0.95, 0.75, 0.15] }, p)) }; },
+    draw(d, m) { const t = tcT(m); if (!t || !t.d || !m.L) return; const x = t.d.readings[0].x_mm, r = top(m, x) + 12, a = 50 * Math.PI / 180; d.note(...d.at([x, r * Math.cos(a), r * Math.sin(a)]), -30, -24, t.d.readings.length + ' thermocouples', {}); t.d.readings.forEach((q_, i) => { const b = (50 + i * 22) * Math.PI / 180, o = top(m, x) + 7; d.note(...d.at([x, o * Math.cos(b), o * Math.sin(b)]), 34, -4, 'TC' + (i + 1) + ' ' + T(q_.reading_K), {}); }); const R = (m.ranges || {}).wall_t; if (R) d.bar(R[0], R[1], 'Wall, ' + ku('T'), v => String(Math.round(KIND.T.to(v)))); d.textPx(8, d.H - 8, 'Cut across at the station. Wall in temperature', { a: 'start', c: 'soft' }); } };
   V.add('4.12', [tcSec, tcErr, tc3]);
+
+  /* ================================================ the picture of the engine: what each page is about (js/focus.js). The kit serves stage 5 too ================================================ */
+  if (!C.focus) return;
+  const HI = '#ffe27a', full = (m, x) => m.wallAt(x) + m.hAt(x) + m.shellT, mid = (m, x) => m.wallAt(x) + m.hAt(x) / 2, ok = m => !!(m.S && m.L);
+  const K = C.focus.kit = {
+    HI, full, ok,
+    /* a radius on the section, where the wall is drawn thicker than it is: depth in mm out from the gas face */
+    y: (m, e, x, depth) => m.rAt(x) + e.wk * depth,
+    at: (m, x, depth, low) => ({ x, r: m.rAt(x) + depth, low: !!low, at: e => [e.X(x), e.Y((low ? -1 : 1) * K.y(m, e, x, depth))] }),
+    tag: (t, v, where, o) => Object.assign({ t, v }, where, o),
+    wait: (m, t) => K.tag(t, !(m.cfg.cooling || []).length ? 'no jacket' : C.coolFail && C.coolFail() ? 'no result' : 'calculating', K.at(m, 0, 0)),
+    /* an outline round a layer of the wall from a to b, both halves. lo, hi: depth in mm at x */
+    zone: (d, m, a, b, lo, hi, o) => { const xs = V.wall(m, a, b).map(p => p[0]); [1, -1].forEach(k => d.path(xs.map(x => [x, k * K.y(m, d.e, x, lo(x))]).concat(xs.slice().reverse().map(x => [x, k * K.y(m, d.e, x, hi(x))])), Object.assign({ c: HI, w: 2, close: true }, o))); },
+    jacket: (d, m, a, b, o) => K.zone(d, m, a == null ? m.xmin : a, b == null ? m.xmax : b, () => 0, x => full(m, x), o),
+    face: (d, m, a, b, col, w) => [1, -1].forEach(k => d.path(V.wall(m, a == null ? m.xmin : a, b == null ? m.xmax : b).map(p => [p[0], k * p[1]]), { c: col || HI, w: w || 3 })),
+    /* a station: a line across the wall */
+    cut: (d, m, x, col) => [1, -1].forEach(k => d.path([[x, k * (m.rAt(x) - 2)], [x, k * (K.y(m, d.e, x, full(m, x)) + 2)]], { c: col || HI, w: 3 })),
+    /* a ring outside the wall, side in mm */
+    ring: (d, m, x, side) => [1, -1].forEach(k => { const a = side || 6, r = K.y(m, d.e, x, full(m, x)); d.path([[x - a / 2, k * r], [x + a / 2, k * r], [x + a / 2, k * (r + a)], [x - a / 2, k * (r + a)]], { c: HI, w: 2.2, close: true }); }),
+    /* arrows along the channels from a to b */
+    flow: (d, m, a, b) => { const xs = V.wall(m, Math.min(a, b), Math.max(a, b)).map(p => p[0]); [1, -1].forEach(k => { d.path(xs.map(x => [x, k * K.y(m, d.e, x, mid(m, x))]), { c: '#fff', w: 1.6 });
+      [0.2, 0.5, 0.8].forEach(u => { const x = a + (b - a) * u, s = Math.sign(b - a) * 2, p = v => [d.X(v), d.Y(k * K.y(m, d.e, v, mid(m, v)))], from = p(x - s), to = p(x + s), t = Math.atan2(to[1] - from[1], to[0] - from[0]) * 180 / Math.PI; d.raw('<path d="M7 0L-5 -5.5V5.5Z" fill="' + HI + '" stroke="#0e1117" stroke-width=".8" transform="translate(' + to[0].toFixed(1) + ' ' + to[1].toFixed(1) + ') rotate(' + t.toFixed(1) + ')"/>'); }); }); }
+  };
+  const Kt = K.tag, Kat = K.at, MW = v => fmt(v, 2) + ' MW/m²', lk = () => C.limitK && C.limitK();
+  /* the judged hot wall and the room under the limit */
+  const wallTag = (m, low) => { const s = sum(m); if (!s) return K.wait(m, 'Hot wall'); const v = C.wallT(m.t2), two = s.wall_judged_T_max != null, x = two && s.wall_judged_x_mm != null ? s.wall_judged_x_mm : s.T_wg_max_x_mm, L = lk(); return Kt(two ? 'Hot wall, 2-D section' : 'Hot wall, 1-D run', T(v), Kat(m, x == null ? 0 : x, 0, low), { bad: !!L && v > L }); };
+  const marginTag = (m, low) => { const w = C.wallMargin && C.wallMargin(), s = sum(m); return w && s ? Kt(w.margin < 0 ? 'Over the limit by' : 'Under the limit by', C.dT(Math.abs(w.margin), 0), Kat(m, s.wall_judged_x_mm == null ? s.T_wg_max_x_mm || 0 : s.wall_judged_x_mm, 0, low), { bad: w.margin < 0 }) : null; };
+  C.coolTags = { wall: wallTag, margin: marginTag };
+  const hotAt = m => (sum(m) && (sum(m).wall_judged_x_mm != null ? sum(m).wall_judged_x_mm : sum(m).T_wg_max_x_mm)) || 0;
+  /* where the coolant goes in and out, mm */
+  const io = m => { const [a, b] = ends(m), up = cool(m).direction !== 'co', odd = passes(m) % 2; return { i: up ? b : a, o: (odd ? !up : up) ? b : a }; };
+  const inT = (m, low) => { const s = sum(m); return Kt('Coolant in', (s && s.p_in ? P(s.p_in) + ', ' : '') + T(cool(m).T_in), Kat(m, io(m).i, full(m, io(m).i), low), { f: 'tin' }); };
+  const outT = (m, low) => { const s = sum(m), c = m.t2 && m.t2.circuits && m.t2.circuits[0]; return s && Kt('Coolant out', (c ? P(c.p_out) + ', ' : '') + T(s.coolant_T_out), Kat(m, io(m).o, full(m, io(m).o), low)); };
+  const dpT = (m, low) => { const s = sum(m); return s && Kt('Jacket drop', P(s.jacket_dp), Kat(m, 0.5 * m.xmin, full(m, 0.5 * m.xmin), low), { f: 'dpj' }); };
+  const spareT = (m, low) => { const s = sum(m), v = s && s.fuel_p_margin; return isNum(v) ? Kt(v < 0 ? 'Fuel pressure short' : 'Spare fuel pressure', P(Math.abs(v)), Kat(m, io(m).i, 0, low), { bad: v < 0 }) : null; };
+  const flowT = (m, low) => { const c = m.t2 && m.t2.circuits && m.t2.circuits[0]; return c && Kt('Coolant flow', kd('M', c.mdot, 3) + ' ' + ku('M'), Kat(m, io(m).i - 0.15 * (io(m).i - io(m).o), full(m, 0), low)); };
+  const peakQ = (m, low) => { const s = sum(m); return s && Kt('Peak heat flux', MW(s.q_max / 1e6), Kat(m, s.q_max_x_mm, 0, low)); };
+  const heatT = (m, low) => { const s = sum(m); return s && Kt('Into the coolant', fmt(s.Q_jacket / 1e3, 0) + ' kW', Kat(m, 0.6 * m.xmin, full(m, 0.6 * m.xmin), low)); };
+  const wall1 = (m, x, low, t) => Kt(t || 'Hot face, 1-D', T(at(m, 'T_wg', x)), Kat(m, x, 0, low), { bad: !!lk() && at(m, 'T_wg', x) > lk() });
+
+  /* one entry: tags and drawing only where the jacket has a result */
+  const page = (ids, tags, draw, field) => C.focus.add(ids, { note: m => (ok(m) ? '' : !(m.cfg.cooling || []).length ? 'This design has no cooling jacket' : ''),
+    draw: (d, m) => { if (draw && ok(m)) draw(d, m); }, tags: m => (ok(m) ? tags(m) : [K.wait(m, 'Cooling run')]) }, field);
+
+  page('cooling 4.5', m => [wallTag(m), marginTag(m), outT(m, true), dpT(m, true), peakQ(m), spareT(m, true)], (d, m) => { K.cut(d, m, hotAt(m)); K.flow(d, m, io(m).i, io(m).o); });
+  page('4.7', m => [wallTag(m), marginTag(m), dpT(m, true), spareT(m, true), heatT(m)], (d, m) => K.cut(d, m, hotAt(m)));
+  page('4.1', m => [inT(m, true), outT(m, true), flowT(m), wallTag(m), Kt('Coolant', cname(m), Kat(m, 0.35 * m.xmin, full(m, 0))), spareT(m, true)], (d, m) => { K.jacket(d, m); K.flow(d, m, io(m).i, io(m).o); });
+  page('4.4', m => [inT(m, true), outT(m, true), dpT(m), flowT(m), Kt('Ring manifold', cool(m).manifold ? 'sized' : 'not in this design', Kat(m, io(m).i, full(m, io(m).i)))], (d, m) => { K.flow(d, m, io(m).i, io(m).o); const mf = cool(m).manifold; [[io(m).i, mf && mf.inlet_area], [io(m).o, mf && mf.outlet_area]].forEach(([x, a]) => K.ring(d, m, x, a ? Math.sqrt(a) * 1e3 : 5)); });
+  page('4.2', m => { const t = figT(m), x = sum(m).q_max_x_mm; return [peakQ(m), heatT(m), Kt('Gas drives with', t && t.d ? T(fig(t.d, 'T_aw', x)) : 'calculating', Kat(m, x, 0, true)), Kt('Radiation, throat', MW(sum(m).q_rad_throat / 1e6), Kat(m, 0, full(m, 0), true)), wall1(m, x, false, 'Hot face there, 1-D')]; }, (d, m) => K.face(d, m));
+  page('4.5/cool', m => { const s = sum(m), t = figT(m), x = s.T_wc_max_x_mm, g = t && t.d && margin(m, t.d), lim_ = g && fig(t.d, g.key, x); return [Kt('Channel side, highest', T(s.T_wc_max), Kat(m, x, m.wallAt(x))), Kt(g ? g.name[0].toUpperCase() + g.name.slice(1) + ' there' : 'Coolant limit', g ? (lim_ == null ? 'not known' : T(lim_)) : 'calculating', Kat(m, x, full(m, x))), outT(m, true), inT(m, true), s.coolant_not_checked_stations ? Kt('Not checked at', s.coolant_not_checked_stations + ' of ' + s.coolant_stations + ' stations', Kat(m, s.coolant_Re_min_x_mm, m.wallAt(s.coolant_Re_min_x_mm), true)) : null]; },
+    (d, m) => { K.zone(d, m, m.xmin, m.xmax, m.wallAt, x => m.wallAt(x) + m.hAt(x), { w: 1.4 }); K.cut(d, m, sum(m).T_wc_max_x_mm); });
+  page('4.5/q', m => [peakQ(m), heatT(m), Kt('Radiation, chamber', MW(sum(m).q_rad_barrel / 1e6), Kat(m, 0.7 * m.xmin, 0)), Kt('Radiation, throat', MW(sum(m).q_rad_throat / 1e6), Kat(m, 0, 0, true)), Kt('Coolant warms by', C.dT(sum(m).coolant_T_out - cool(m).T_in, 0), Kat(m, io(m).o, full(m, io(m).o), true))], (d, m) => { K.face(d, m); K.cut(d, m, sum(m).q_max_x_mm); });
+  page('4.5/p', m => { const w = worst(m); return [inT(m, true), outT(m, true), dpT(m), spareT(m, true), Kt('Steepest loss', P(w.g * 1e5 * 10, 2) + ' per ' + C.mmT(10, 0), Kat(m, w.x, full(m, w.x)))]; }, (d, m) => { K.flow(d, m, io(m).i, io(m).o); K.cut(d, m, worst(m).x); });
+
+  /* ---- start-up, shutdown, soak-back ---- */
+  const trTags = w => m => {
+    const t = trT(m), r = tr(m), other = cool(m).coolant !== 'IPA', s = r && r.summary, cw = r && (r.cases || {})[w === 'down' ? 'shutdown' : 'startup'], x = hotAt(m);
+    if (!s) return [Kt(w === 'down' ? 'Shutdown' : 'Start-up', other ? 'isopropanol only' : t && t.err ? 'no result' : t && t.busy ? 'calculating' : 'not run', Kat(m, x, 0)), wall1(m, sum(m).T_wg_max_x_mm, true, 'Steady hot wall, 1-D')];
+    const boil = cw && Kt(w === 'down' ? 'Boils at shutdown' : 'Boils at start-up', cw.boil_t == null ? 'no' : 'from ' + fmt(cw.boil_t, 2) + ' s', Kat(m, x, full(m, x), true), { bad: cw.boil_t != null });
+    return w ? [cw && Kt('Hot wall, highest, 1-D', T(cw.T_wg_max), Kat(m, x, 0), { bad: !!lk() && cw.T_wg_max > lk() }), boil, w === 'up' ? Kt('Steady hot wall, 1-D', T(s.Twg_steady_K), Kat(m, x, 0, true)) : Kt('Coolant wall after cut-off', T(s.post_cutoff_Twc_max_K), Kat(m, x, m.wallAt(x))), wallTag(m)]
+      : [Kt('Hot wall, highest, 1-D', T(s.Twg_peak_K), Kat(m, x, 0), { bad: !!lk() && s.Twg_peak_K > lk() }), Kt('Steady hot wall, 1-D', T(s.Twg_steady_K), Kat(m, x, 0, true)), Kt('Outlet steady after', fmt(s.t_Tout95_s, 2) + ' s', Kat(m, io(m).o, full(m, io(m).o))), wallTag(m, true)];
+  };
+  page('4.6', trTags(''), (d, m) => K.cut(d, m, hotAt(m))); page('4.6/up', trTags('up'), (d, m) => K.cut(d, m, hotAt(m))); page('4.6/down', trTags('down'), (d, m) => K.cut(d, m, hotAt(m)));
+  page('4.6/soak', m => { const t = soakT(m), s = soakSt(m); if (s) return [Kt('Soak-back', s === wait ? 'calculating' : 'not run', Kat(m, 0, full(m, 0))), wallTag(m, true)]; const B = t.d.bounds, one = (k, n, low) => { const b = B[k], v = b.summary.dry_start_s; return Kt(n, v == null ? 'stays wet' : 'dry after ' + fmt(v, 1) + ' s', Kat(m, low ? 0.6 * m.xmin : 0.2 * m.xmin, m.wallAt(0), low)); }; return [one('fast', 'Fast boiling'), one('slow', 'Slow boiling', true), Kt('Liner, highest after', T(Math.max(...B.fast.T_wc_max, ...B.slow.T_wc_max)), Kat(m, hotAt(m), 0))]; },
+    (d, m) => K.zone(d, m, m.xmin, m.xmax, m.wallAt, x => m.wallAt(x) + m.hAt(x)));
+
+  /* ---- sweep, what moves the result ---- */
+  page('4.7/sweep', m => { const w = sweep(m), t0 = A.tk['cool-sw'], rows = w && w.t.d.rows.filter(r => !r.error && r.T_wg != null); if (!rows || !rows.length) return [Kt('Sweep', t0 && t0.busy ? 'calculating' : 'not run', Kat(m, 0, full(m, 0))), wall1(m, sum(m).T_wg_max_x_mm, true, 'Hot wall now, 1-D'), dpT(m)];
+      const n = sweepName(w.p), v = r => sig(n.kind ? KIND[n.kind].to(r.x) : r.x, 3) + (n.unit ? (n.unit === '°' ? '' : ' ') + n.unit : ''), a = rows[0], b = rows[rows.length - 1]; return [Kt('Swept', n.lab, Kat(m, 0, full(m, 0))), Kt('At ' + v(a) + ', 1-D', T(a.T_wg), Kat(m, 0, 0, true)), Kt('At ' + v(b) + ', 1-D', T(b.T_wg), Kat(m, 0, 0)), Kt('Jacket drop over it', P(a.jacket_dp) + ' to ' + P(b.jacket_dp), Kat(m, 0.4 * m.xmin, full(m, 0), true))]; }, (d, m) => K.cut(d, m, 0));
+  page('4.7/sens', m => { const s = sensRes(m), run = C.studyOf && C.studyOf('4.7/sens'); if (!s) return [Kt('What-if', run && run.status === 'Running' ? 'calculating' : 'not run', Kat(m, 0, full(m, 0))), wall1(m, 0, true, 'Throat hot face, 1-D')];
+      return s.rows.filter(r => r.output === 'T_wg_max_K' && isFinite(r.y_hi) && isFinite(r.y0)).map(r => ({ r, v: r.y_hi - r.y0 })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 3).map((z, i) => Kt(SHORT[z.r.input] || z.r.input_label, (z.v > 0 ? '+' : '-') + C.dT(Math.abs(z.v), Math.abs(z.v) < 10 ? 1 : 0), Kat(m, 0, i === 1 ? full(m, 0) : 0, i === 2))).concat(wallTag(m, true)); }, (d, m) => K.cut(d, m, 0));
+
+  /* ---- boundary layer ---- */
+  page('4.16', m => { const t = layerT(m), s = t && t.d && t.d.summary, xa_ = 0.75 * m.xmin; return s ? [s.delta_throat != null && Kt('Layer at the throat', C.mmT(s.delta_throat * 1e3, 2), Kat(m, 0, 0)), s.delta_max != null && Kt('Thickest before it', C.mmT(s.delta_max * 1e3, 2), Kat(m, xa_, 0)), s.delta_exit != null && Kt('At the exit', C.mmT(s.delta_exit * 1e3, 2), Kat(m, m.xmax, 0)), Kt('Highest acceleration K', fmt(1e6 * s.K_max, 1) + ' millionths', Kat(m, -2 * m.rt, 0, true))] : [Kt('Boundary layer', t && t.err ? 'no result' : 'calculating', Kat(m, 0, 0))]; },
+    (d, m) => { const t = layerT(m); if (!t || !t.d) return; const b = t.d, k = layMag(b); [1, -1].forEach(q_ => d.path(b.x.map((v, i) => (b.cooled[i] ? [v * 1e3, q_ * Math.max(0, b.r[i] - k * b.delta[i]) * 1e3] : null)).filter(Boolean), { c: HI, w: 2, dash: '6 3' })); d.textPx(d.X(0.5 * m.xmin), d.Y(0) + 16, 'Dashed: edge of the layer, ' + k + '× thick', { c: '#fff' }); }, 'plain');
+
+  /* ---- without a jacket: the plain wall of that chamber ---- */
+  C.focus.add('4.14', {
+    note: () => 'Dashed, to scale: the solid wall without a jacket',
+    draw(d, m) { const t = uncT(m); if (!t || !t.d) return; const p = uncRows(t), w = x => uncWall(p, x); K.zone(d, m, m.xmin, m.xmax, () => 0, x => w(x) / d.e.wk, { dash: '7 4' }); },
+    tags: m => { const t = uncT(m); if (!t || !t.d) return [Kt('Chamber without a jacket', t && t.err ? 'no result' : 'calculating', { x: 0, r: m.rt })]; const u = t.d, p = uncRows(t), s = u.summary, v = u.verdict, w = uncWall(p, m.xt), has = p[0] && p[0].T_bore_K != null, hi = has && p.reduce((a, r) => (r.T_bore_K > a.T_bore_K ? r : a), p[0]);
+      return [s.unc_time_to_limit != null && Kt('Limit reached after', fmt(s.unc_time_to_limit, 2) + ' s', { x: 0, r: m.rt }, { bad: !!v && v.status === 'fail' }), has && Kt('Hottest bore', T(hi.T_bore_K), { x: hi.x_mm, r: m.rAt(hi.x_mm) }), v && v.limit && Kt('Limit', T(v.limit), { x: m.xmin * 0.5, r: m.rAt(m.xmin * 0.5) }), Kt('Solid wall', C.mmT(w, 1), { x: m.xmin * 0.75, r: m.rAt(m.xmin * 0.75) + uncWall(p, m.xmin * 0.75), low: true })]; }
+  }, 'plain');
+
+  /* ---- roughness, coating ---- */
+  page('4.8', m => { const r = rg(m), t = r && optsT(m), q_ = t && t.d && t.d.rough, x = hotAt(m); return [r ? Kt('Sand grain', q_ ? C.umT(q_.ks_um, 1) : 'calculating', Kat(m, x, 0)) : Kt('Roughness', 'not set', Kat(m, x, 0)), q_ && Kt('Heat transfer times', fmt(along(q_.x_mm, q_.F, x), 2), Kat(m, x, full(m, x), true)), wallTag(m), marginTag(m, true), peakQ(m, true)]; }, (d, m) => K.face(d, m));
+  page('4.9', m => { const ct = m.cfg.coating, r = coatRes(m), x = hotAt(m); return [Kt('Coating', ct ? C.umT(ct.thickness * 1e6, 0) : 'none', Kat(m, x, 0)), ct && Kt('Coating face', r ? T(along(r.x_mm, r.T_surface, x)) : 'calculating', Kat(m, x, 0, true)), ct && r && Kt('Metal under it', T(along(r.x_mm, r.T_metal, x)), Kat(m, x, m.wallAt(x), true)), wallTag(m), marginTag(m, true)]; }, (d, m) => K.face(d, m, null, null, m.cfg.coating ? '#e8d9a0' : HI, m.cfg.coating ? 5 : 2.5));
+
+  /* ---- the checks of the wall ---- */
+  page('4.15', m => { const h = head(m), s = h && h.summary, on = (m.cfg.screens || {}).head_end, x = m.xmin; return [wall1(m, x, false, 'At the face, 1-D'), Kt('Heat flux there', MW(at(m, 'q_MW_m2', x)), Kat(m, x, 0, true)), s && s.head_x_end_mm != null ? Kt('Measured data reach', C.mmT(s.head_x_end_mm - x, 0), Kat(m, (x + s.head_x_end_mm) / 2, full(m, x))) : Kt('Injector-end data', on ? 'calculating' : 'off', Kat(m, x + m.rAt(x), full(m, x))), s && Kt('Gaseous oxygen data', MW(s.head_gox_q_mid / 1e6), Kat(m, x + m.rAt(x), 0))]; },
+    (d, m) => { const h = head(m), far = h && h.summary.head_x_end_mm, b = Math.min(0, far != null ? far : m.xmin + 2 * m.rAt(m.xmin)); K.jacket(d, m, m.xmin, b, far != null ? {} : { dash: '6 4' }); });
+  page('4.10', m => { const sc = m.cfg.screens || {}, n = Object.values(sc).filter(v => v === true).length, t = n && optsT(m), S = t && t.d && t.d.summary, a = sc.axial_conduction && S && S.axial_T_peak_1d != null, x = sum(m).T_wg_max_x_mm; return [Kt('Screens on', String(n), Kat(m, 0, full(m, 0))), a ? Kt('With conduction along, peak', T(S.axial_T_peak_screen), Kat(m, x, 0)) : Kt('Hot face, 1-D', T(sum(m).T_wg_max), Kat(m, x, 0)), wallTag(m, true), n && !S ? Kt('Screen results', 'calculating', Kat(m, 0, 0)) : null]; }, (d, m) => { K.jacket(d, m, Math.max(m.xmin, -1.5 * m.rt), Math.min(m.xmax, 1.5 * m.rt), { dash: '6 4' }); K.cut(d, m, hotAt(m)); });
+  page('4.11', m => { const f = faultT(m), c = f && worstCase(f), x = st(m), vv = c && c.line_faulty; return c && vv ? [Kt('Under the faulty channel', T(along(vv.x_mm, vv.T_wg, x)), Kat(m, x, 0), { bad: !!f.limit_K && along(vv.x_mm, vv.T_wg, x) > f.limit_K }), Kt('Peak anywhere', T(c.faulty.T_wg_max), Kat(m, x, full(m, x)), { bad: !!f.limit_K && c.faulty.T_wg_max > f.limit_K }), Kt('Its flow', fmt(100 * c.m_faulty_over_nom, 0) + ' %', Kat(m, x, m.wallAt(x), true)), f.limit_K && Kt('Limit', T(f.limit_K), Kat(m, 0.5 * m.xmin, 0, true))]
+      : [Kt('Channel what-if', A.tk.fault && A.tk.fault.busy ? 'calculating' : 'not run', Kat(m, x, full(m, x))), wall1(m, x, true, 'Healthy hot face, 1-D')]; }, (d, m) => K.cut(d, m, st(m)));
+  page('4.12', m => { const t = tcT(m), rd = t && t.d && t.d.readings; if (!rd) return [Kt('Thermocouples', t && t.err ? 'no result' : 'calculating', Kat(m, hotAt(m), full(m, hotAt(m))))]; const x = rd[0].x_mm; return rd.slice(0, 3).map((r, i) => Kt('TC' + (i + 1), T(r.reading_K), Kat(m, x, r.depth_mm, i === 1))).concat(Kt('Hot face there, ' + (rd[0].model === '2d' ? '2-D' : '1-D'), T(rd[0].T_wg_K), Kat(m, x, 0, true)), Kt('Station', 'x = ' + C.mmT(x, 1), Kat(m, x, full(m, x)))); },
+    (d, m) => { const t = tcT(m); if (t && t.d) K.cut(d, m, t.d.readings[0].x_mm); });
 })(CAE);

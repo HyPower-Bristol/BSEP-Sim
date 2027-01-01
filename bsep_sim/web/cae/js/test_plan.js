@@ -54,7 +54,7 @@
   TM.nodes.T3 = {
     html: () => TM.page('<div id="t3Banner"></div>' + TM.card('sec-seq', 'test-plan', 'Sequence and planned fires', 'predicted at four heat loads each', '<div id="t3Plan"></div>')
       + TM.card('sec-red', 'limit-defs', 'Red lines and aborts', 'each limit beside the predicted value', '<div id="t3Red"></div>')
-      + TM.card('sec-sens', 'sensors', 'Sensors', 'expected readings and where they sit', '<div id="t3Sens"></div><div id="t3Map"></div><div id="tcT3"></div>')
+      + TM.card('sec-sens', 'sensors', 'Sensors', 'expected readings and where they sit', '<div id="t3Sens"></div><div id="tcT3"></div>')
       + TM.card('sec-stand', 'stand-limits', 'Stand limits', 'AEL ICD AEDN-1904 issue 2', '<div id="t3Stand"></div>') + TM.card('sec-safe', 'test-safety', 'Safety', 'read before every fire', '<div id="t3Safe"></div>'),
       '<div class="panelbox"><div id="t3In"></div><div class="act" style="padding:6px 0"><button class="bt sm" id="plAdd">Add a fire</button><button class="bt sm" id="plDel">Remove last</button><button class="bt sm def" id="plRun">Build the plan</button></div><div class="hint" id="t3Msg"></div></div>'),
     after() { this.fillIn(); if (!TM.stand) api('GET', '/api/cae/test/stand').then(d => { TM.stand = d; if (A.mode === 'test') { TM.update(); C.renderTree(); } }).catch(e => C.log('Stand limits: ' + e.message, 'e')); },
@@ -91,10 +91,6 @@
       rows.push(['Thermocouple at ' + C.mmT(s.tcDepth * 1e3, 2) + ' depth, x ' + C.mmT(x, 1), tcTxt, ku('T'), 'sensors', 'solve']);
       if (pf) { rows.push(['Load cell: thrust, ' + fmt(pf.thrust / s.lc * 100, 0) + ' % of full scale', fmt(pf.thrust, 0), 'N', 'sensors', 'solve'], ['Fuel flow meter, ' + fmt(pf.mdot_fuel / s.fmF * 100, 0) + ' % of full scale', fmt(pf.mdot_fuel, 4), 'kg/s', 'sensors', 'solve'], [C.oxName() + ' flow meter, ' + fmt(pf.mdot_ox / s.fmO * 100, 0) + ' % of full scale', fmt(pf.mdot_ox, 4), 'kg/s', 'sensors', 'solve'], ['Chamber pressure transducer', fmt(pf.pc_bar, 1), 'bar', 'sensors', 'solve']); }
       el.innerHTML = TM.ro('Expected readings', rows) + '<div class="hint">' + (warn ? H(warn) + ' ' : '') + 'The thermocouple value is the steady design-point wall profile read at the thermocouple depth, linear through the liner (a hand calculation). ' + (pf ? '' : 'Run Predict fire (T1) for the load cell and flow meter values. ') + 'Readings above 80 % of a full scale are a poor range.</div>';
-      const mp = q('#t3Map'); if (m && mp) { const W = mp.clientWidth; if (W > 120) { const h = 110, xa = m.xmin, xb = m.xmax, sx = v => 20 + (v - xa) / ((xb - xa) || 1) * (W - 40), cy = 55, sc = 38 / Math.max(...m.cr), ink = C.cv('--ink'), ink2 = C.cv('--ink2');
-        let up = '', lo = ''; m.cx.forEach((v, i) => { up += (i ? 'L' : 'M') + sx(v).toFixed(1) + ',' + (cy - m.cr[i] * sc).toFixed(1); lo += (i ? 'L' : 'M') + sx(v).toFixed(1) + ',' + (cy + m.cr[i] * sc).toFixed(1); });
-        const mk = (xx, yy, lab, dy) => '<circle cx="' + sx(xx) + '" cy="' + yy + '" r="3.6" fill="' + C.cv('--s2') + '" stroke="#fff" stroke-width="1.2"/><text x="' + sx(xx) + '" y="' + (yy + dy) + '" text-anchor="middle" class="lab" fill="' + ink2 + '">' + lab + '</text>';
-        mp.innerHTML = '<svg width="' + W + '" height="' + h + '"><path d="' + up + '" fill="none" stroke="' + ink + '" stroke-width="1.5"/><path d="' + lo + '" fill="none" stroke="' + ink + '" stroke-width="1.5"/>' + mk(m.xmin + 8, cy - m.rAt(m.xmin + 8) * sc, 'p_c', -8) + mk(x, cy - (m.rAt(x) + (wall || 1) * 0.5) * sc, 'TC', -8) + '<text x="' + (W - 22) + '" y="' + (cy + 4) + '" text-anchor="end" class="lab" fill="' + ink2 + '">Load cell on the thrust axis, flow meters on the feed lines</text></svg>'; } }
     },
     standSafety(f, st) {
       const el = q('#t3Stand'), sf = q('#t3Safe'); if (!el) return;

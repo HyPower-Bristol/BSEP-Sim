@@ -342,7 +342,7 @@
   };
   engine.on('taskprog', () => { const m = q('#se-msg'), p = engine.s.tprog.sensitivity; if (m && p && p.msg) m.textContent = p.msg; });
   const VF = { rows: null, err: null, busy: false, tab: null };
-  const VSTAT = { VERIFIED: ['pass', 'Verified'], 'VALIDATED-WITH-RESIDUAL': ['pass', 'Validated, with a residual'], 'CROSS-CHECKED': ['idle', 'Cross-checked'], PENDING: ['warn', 'Pending'], BLOCKED: ['fail', 'Blocked'], FAILED: ['failed', 'Failed against measurement'] };
+  const VSTAT = { VERIFIED: ['pass', 'Verified'], 'VALIDATED-WITH-RESIDUAL': ['pass', 'Validated, with a residual'], 'CROSS-CHECKED': ['idle', 'Cross-checked'], PENDING: ['warn', 'Pending'], BLOCKED: ['fail', 'Blocked'], FAILED: ['failed', 'Failed'] };
   const pgVerify = () => {
     if (!VF.rows && !VF.err && !VF.busy) { VF.busy = true; api('GET', '/api/verify').then(d => { VF.rows = d.rows; VF.busy = false; render(); }, e => { VF.err = e.message; VF.busy = false; render(); }); }
     if (VF.err) return { html: '<div class="banner bad">' + GL.fail + '<span>' + H(VF.err) + '</span></div>' }; if (!VF.rows) return { html: wait('Running the registry') };
@@ -404,6 +404,7 @@
   Object.keys(PG).forEach(register);
   /* more pages of this tab from other files (result_views.js): id, title, page() -> { html, draw, wire }, the stage whose field the viewport shows */
   C.resPage = (id, title, page, stage) => { PG[id] = page; TITLES[id] = title; SHOWS[id] = stage; register(id); };
+  C.resAt = { messages, VF, EX, CMP, SE };      /* for the picture of the engine (focus_pages.js) */
   C.resKit = { heat, task, taskBox, legendBar, dt, kv_, needCool, cool, lutAt, render, xr };
   ST.RESULTS.length = 0;
   [['R.1', 'Charts', 'r:charts'], ['R.2', 'Heatmaps', 'r:heat'], ['R.2b', '3-D wall', 'r:wall3d'], ['R.2c', 'CFD cross-checks', 'r:cfd'], ['R.4', 'Compare designs', 'r:compare'], ['R.4b', 'What-if sensitivity', 'r:sens'], ['R.5', 'Report', 'r:report'], ['R.5b', 'Datasheet', 'r:datasheet'], ['R.5c', 'Safety case', 'r:safety'], ['R.6', 'Hand checks', 'r:hand'], ['R.6b', 'Warnings', 'r:warn'], ['R.6c', 'Station data', 'r:station'], ['R.6d', 'Verification', 'r:verify'], ['R.6e', 'Worked examples', 'r:examples']].forEach(a => ST.RESULTS.push({ id: a[0], label: a[1], emb: a[2] }));

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 "use strict";
 /* BSEP-Sim/CAE: the views of the stability, orifice, cold flow, face plate, boiling and plate stress pages of stage 6 (see js/views.js). Numbers come from the same server
-   tasks as the cards of these pages. The one element drawing is the view of 6.1 (js/vx_injector.js), drawn here without its sizes. */
+   tasks as the cards of these pages. The one element drawing is the view of 6.1 (js/vx_injector.js), drawn there without its sizes. */
 (function (C) {
   const V = C.views, OX = '#3b7dd8', FU = '#c9702b', TINT = { ox: '#c3d8f6', fuel: '#f4d9bf' }, INK = { ox: OX, fuel: FU }, GAS = '#fdf1e4', WATER = '#a9d3e6', PI = Math.PI;
   const inj = m => m.cfg.injector || {}, pc = m => m.cfg.operating.pc, feed = m => m.t1.feed || {};
@@ -30,16 +30,8 @@
     };
     return A; };
 
-  /* ---------- the element of page 6.1 without its sizes and spray cones, in a frame with room of our own. Returns its extent [z0, -u, z1, u] ---------- */
-  const element = (d, m, pad) => {
-    const v = [].concat(V.of['6.1'] || []).find(x => x.id === 'el'); if (!v) return 'The element drawing is not available.';
-    const q = Object.create(d); q.dim = q.note = q.textPx = q.angle = () => q;
-    q.frame = (x0, y0, x1, y1) => d.frame.call(q, x0, y0, x1, y1, { pad });
-    q.path = (pts, o) => (o && o.dash === '6 3' ? q : d.path.call(q, pts, o));
-    const t = v.draw(q, m); if (typeof t === 'string') return t;
-    for (const k of ['s', 'sy', 'ox', 'oy', 'x0', 'y0', 'x1', 'y1', 'ext', 'top', 'low', 'cut']) if (k in q && Object.prototype.hasOwnProperty.call(q, k)) d[k] = q[k];
-    return d.ext;
-  };
+  /* the element of page 6.1 without its sizes, in a frame with room of our own */
+  const element = (d, m, pad) => C.injElement(d, m, pad);
   /* one label block in a margin, each line with the key of its input */
   const block = (d, x, y, lines, a) => lines.filter(Boolean).forEach((l, i) => d.textPx(x, y + 16 * i, d.both(l[0], l[1]), { a: a || 'start', c: l[2], f: l[1], b: l[3] }));
   const elSub = t => m => t + (m.cfg.orifice_injector ? ', one hole of each side, positions and unset lengths are not given' : '');
@@ -314,9 +306,9 @@
         if (!narrow) A.text(ox + w / 2, Y + 60, s, { c: 'soft' });
       });
     } };
-  const measured = { id: 'meas', title: 'Measured against design', sub: () => 'flow against pressure drop, dashed: the design flow area', h: 320, wide: true, noScale: true, when: has,
+  const measured = { id: 'meas', title: 'Measured against design', sub: () => 'flow against pressure drop, dashed: the design flow area', h: 320, wide: true, noScale: true, when: m => has(m) && !!cfTask(m),
     draw(d, m) {
-      const t = cfTask(m); if (!t) return 'Reduce a test to see this.'; const keys = ['fuel', 'ox'].filter(k => t.circuits[k]), narrow = d.W < 600;
+      const t = cfTask(m); if (!t) return; const keys = ['fuel', 'ox'].filter(k => t.circuits[k]), narrow = d.W < 600;
       const all = keys.flatMap(k => t.circuits[k].points), xmax = Math.max(...all.map(p => p.dp_bar), ...keys.map(k => t.circuits[k].dp_design_bar)) * 1.1, curve = (c, a) => Array.from({ length: 50 }, (_, i) => { const x = xmax * i / 49; return [x, a * 1e-6 * Math.sqrt(2 * c.points[0].rho * x * 1e5)]; });
       const ymax = Math.max(...keys.map(k => curve(t.circuits[k], Math.max(t.circuits[k].cda_mm2, t.circuits[k].design_cda_mm2))[49][1])) * 1.1;
       d.frame(0, 0, xmax, ymax, { free: true, pad: [66, 24, 44, 52] }); d.ticks({ x: 'Pressure drop, ' + ku('P'), y: 'Water flow, ' + ku('M'), nx: narrow ? 4 : 8, fx: v => kd('P', v * 1e5, 0), fy: v => kd('M', v, 2) });
@@ -422,21 +414,20 @@
       else { block(d, d.W - 200, d.H / 2 - 36, lines); d.note(e.x_mm, e.y_mm, -(d.X(e.x_mm) - d.X(-Rc)) - 10, -30, 'Fuel passage', { f: 'n' }); }
     }) };
   const RGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-  const th0 = m => fc(m).thickness * 1e3;
   const plate3 = { id: 'f3d', title: 'Face plate, cut open', sub: m => '3-D, drag to turn' + (fc(m) ? ', colour: temperature through the plate' : ''), h: 340, wide: true, box: facesec.box,
     cad: m => {
       if (!has(m)) return 'No injector.'; const p = passage(m); if (typeof p === 'string') return p; let t = null; if (fc(m)) { t = get(m, 'fplate', 'injector_face', {}, 'Face plate'); if (typeof t === 'string') return t; }
       const F = p.r.face || {}, Rc = R(m), th = fc(m) ? fc(m).thickness * 1e3 : F.plate_thickness_mm; if (th == null) return 'No plate thickness yet. Switch on Face plate check.';
       const x0 = m.xmin, gal = fc(m) && fc(m).gallery_height ? fc(m).gallery_height * 1e3 : th;
-      return { engine: false, look: [-38, 20], at: [x0 - th, -0.05 * Rc, 0], span: 2.3 * Rc, wide: 2.4 * Rc, solids: () => {
-        const T = V.solid.turn, half = { from: 180, to: 360, n: 96, at: [x0, 0, 0] }, h = t && heat(t), out = [], key = [Rc, th, p.rh, p.n, h && h.hot, h && h.back].join();
+      return { engine: false, look: [-62, 26], at: [x0 - th, -0.4 * Rc, 0], span: 1.4 * Rc, wide: 2.4 * Rc, solids: () => {
+        const T = V.solid.turn, half = { from: 90, to: 270, n: 96, at: [x0, 0, 0] }, h = t && heat(t), out = [], key = [Rc, th, p.rh, p.n, h && h.hot, h && h.back].join();
         if (h) layersT(h, 6, (a, b, col) => out.push({ id: 'l' + a, paint: RGB(col.startsWith('#') ? col : '#888888'), ...T([[-th * (1 - a), 0], [-th * (1 - b), 0], [-th * (1 - b), Rc], [-th * (1 - a), Rc]], half) }));
         else out.push({ id: 'plate', group: 'mach', ...T([[-th, 0], [0, 0], [0, Rc], [-th, Rc]], half) });
-        (F.elements || []).forEach((e, i) => { if (e.x_mm < -p.rh) return; out.push({ id: 'e' + i, paint: RGB(FU), ...V.solid.bar([x0 - th - gal, e.y_mm, -e.x_mm], [x0 + 0.06 * th + 0.1, e.y_mm, -e.x_mm], p.rh, p.rh * 0.75, { n: 32 }) }); });
+        (F.elements || []).forEach((e, i) => { if (e.y_mm > p.rh) return;      /* the lower half of the plate, so that the picture is wide */ out.push({ id: 'e' + i, paint: RGB(FU), ...V.solid.bar([x0 - th - gal, e.y_mm, -e.x_mm], [x0 + 0.06 * th + 0.1, e.y_mm, -e.x_mm], p.rh, p.rh * 0.75, { n: 32 }) }); });
         return out.map(q => Object.assign(q, { key }));
       } };
     },
-    draw(d, m) { if (!d.at || !fc(m)) return; const Rc = R(m), x0 = m.xmin; d.note(...d.at([x0 - th0(m), -Rc, 0]), 40, 8, 'Fuel side, passages to the gallery', { f: 'f_g' }); } };
+    draw(d, m) { if (d.at && fc(m)) d.textPx(8, d.H - 8, 'Fuel side, passages to the gallery. Lower half', { a: 'start', f: 'f_g' }); } };
   const checked = m => has(m) && !!fc(m);
   V.add('6.11', [Object.assign({ when: checked }, facesec), Object.assign({ when: checked }, cellsec), Object.assign({ when: has }, faceplan), Object.assign({ when: checked }, plate3)]);
 
@@ -444,25 +435,34 @@
   const sp = m => m.cfg.structures || {};
   const stress = f => (d, m) => { if (!sp(m).injector_plate && !sp(m).injector_dome) return 'Add a face plate or a propellant dome to see this.'; const r = get(m, 'injplate', 'injector_plate', {}, 'Face plate and dome'); return typeof r === 'string' ? r : f(d, m, r); };
   const MPa = v => fmt(v / 1e6, 0) + ' MPa', used = p => (p.MS == null ? null : Math.max(p.proof.stress / p.Sy, p.burst.stress / p.Su));
-  const fillOf = p => (p.MS == null ? '#cfd4dc' : V.ramp(used(p), 0, 1.2));
+  const fillOf = (p, hi) => (p.MS == null ? '#cfd4dc' : V.ramp(used(p), 0, hi || 1.2));
   /* the bent shape of the plate, w at radius fraction q over the deflection at the centre, for the edge the result took. Poisson's ratio follows from its own edge-simple stress */
   const bend = (r, p) => {
     const edge = p.proof.edge; if (edge === 'clamped') return q => (1 - q * q) ** 2;
     const a = p.radius * 1e3, t = p.thickness * 1e3, nu = Math.max(0, Math.min(0.5, 8 * p.proof.solid * t * t / (3 * r.proof_factor * p.pressure * a * a) - 3)), k = (5 + nu) / (1 + nu); return q => (1 - q * q) * (k - q * q) / k;
   };
+  /* the larger bending stress at the radius fraction q over its largest anywhere, plate theory with the same Poisson's ratio as the bent shape */
+  const along_ = (r, p) => {
+    const t = p.thickness * 1e3, a = p.radius * 1e3, nu = Math.max(0, Math.min(0.5, 8 * p.proof.solid * t * t / (3 * r.proof_factor * p.pressure * a * a) - 3)), c = p.proof.edge === 'clamped';
+    const s = q => (c ? Math.max(Math.abs(1 + nu - (3 + nu) * q * q), Math.abs(1 + nu - (1 + 3 * nu) * q * q)) : Math.max((3 + nu) * (1 - q * q), 3 + nu - (1 + 3 * nu) * q * q)), top = Math.max(...Array.from({ length: 101 }, (_, i) => s(i / 100)));
+    return q => s(q) / top;
+  };
+  /* a bar of the ramp from 0 to hi (share of strength), in px, with a mark at 100 % */
+  const shareBar = (d, x, y, w, hi) => { const n = 24; for (let i = 0; i < n; i++) d.raw('<rect x="' + (x + w * i / n).toFixed(1) + '" y="' + y + '" width="' + (w / n + 0.6).toFixed(1) + '" height="9" fill="' + V.ramp(hi * (i + 0.5) / n, 0, hi) + '"/>'); d.raw('<path d="M' + (x + w / hi).toFixed(1) + ' ' + (y - 3) + 'v15" stroke="var(--ink)" stroke-width="1.6"/>'); d.textPx(x, y - 6, 'Share of strength', { a: 'start', c: 'soft' }); d.textPx(x, y + 22, '0', { a: 'start', sz: 11 }); d.textPx(x + w / hi, y + 22, '100 %', { sz: 11 }); if (hi > 1.25) d.textPx(x + w, y + 22, fmt(100 * hi, 0) + ' %', { a: 'end', sz: 11 }); };
   const factor = (a, w) => { const f = 0.12 * a / w, k = 10 ** Math.floor(Math.log10(f)); return Math.max(1, Math.round(f / k) * k); };
+  const scaleTop = r => Math.max(1.2, ...Object.values(r.parts).map(p => used(p) || 0));
   const bent = { id: 'bent', title: 'Plate and dome under proof pressure', h: 400, wide: true,
-    sub: m => 'section' + (sp(m).injector_plate ? ', bending of the plate exaggerated' : ''),
+    sub: m => 'section' + (sp(m).injector_plate ? ', bending exaggerated, plate colour along the radius from plate theory, scaled to the calculated peak' : ''),
     draw: stress((d, m, r) => {
-      const P = r.parts.injector_plate, D = r.parts.injector_dome, narrow = d.W < 640;
+      const P = r.parts.injector_plate, D = r.parts.injector_dome, narrow = d.W < 640, hi = scaleTop(r);
       const a = P ? P.radius * 1e3 : 0, t = P ? P.thickness * 1e3 : 0, w = P && P.MS != null ? P.proof.deflection * 1e3 : 0, ex = w > 0 ? factor(a, w) : 1;
       const ra = D ? D.radius * 1e3 : 0, dt = D ? D.thickness * 1e3 : 0, b = D ? (sp(m).injector_dome.height || 0) * 1e3 : 0, U = Math.max(a, ra + dt), up = D ? b + dt + 0.22 * U : 0.35 * U, down = t + w * ex + 0.3 * U;
-      d.frame(-U, -down, U, up, { pad: [24, narrow ? 10 : 200, narrow ? 96 : 40, narrow ? 10 : 60] });
+      d.frame(-U, -down, U, up, { pad: [narrow ? 62 : 24, narrow ? 10 : 270, narrow ? 96 : 30, narrow ? 10 : 30] });
       const pts = (f, n) => Array.from({ length: (n || 60) + 1 }, (_, i) => { const u = -1 + 2 * i / (n || 60); return f(u); });
       if (D) {
         const y0 = 0.08 * U, out = b ? pts(u => [(ra + dt) * Math.sin(u * PI / 2), y0 + (b + dt) * Math.cos(u * PI / 2)]) : [[-ra - dt, y0 + dt], [ra + dt, y0 + dt]], inn = b ? pts(u => [ra * Math.sin(u * PI / 2), y0 + b * Math.cos(u * PI / 2)]) : [[-ra, y0], [ra, y0]];
         const shape = b ? out.concat(inn.slice().reverse()) : [[-ra - dt, y0], [ra + dt, y0], [ra + dt, y0 + dt], [-ra - dt, y0 + dt]];
-        d.path(shape, { fill: fillOf(D), c: D.MS != null && Math.min(D.MS, D.MS_burst) < 0 ? 'bad' : 'ink', w: 1.4, f: 'id_t id_m' });
+        d.path(shape, { fill: fillOf(D, hi), c: D.MS != null && Math.min(D.MS, D.MS_burst) < 0 ? 'bad' : 'ink', w: 1.4, f: 'id_t id_m' });
         d.dim([-ra, y0], [ra, y0], -4, (narrow ? 'Ø' : 'Dome inside Ø') + mm(2 * ra, 1), { along: 'x', f: 'id_a' });
         if (D.MS != null) { const at = D.proof.where === 'crown' || !b ? [0, y0 + (b || 0) + dt / 2] : [ra + dt / 2, y0 + 0.15 * b]; d.circle(at[0], at[1], 4 / d.s, { fill: 'var(--crit)', c: 'ink' });
           const lines = [['Dome ' + mm(dt, 2) + ' wall', 'id_t', 'ink', 1], ['Proof ' + MPa(D.proof.stress) + ' of ' + MPa(D.Sy), 'id_m'], ['Burst ' + MPa(D.burst.stress) + ' of ' + MPa(D.Su), 'id_m', D.MS_burst < 0 ? 'bad' : 'ink'], ['Worst at the ' + (b ? D.proof.where : D.proof.where), 'id_h', 'soft']];
@@ -472,7 +472,8 @@
       if (P) {
         const f = bend(r, P), y = u => -w * ex * f(Math.min(1, Math.abs(u))), top = pts(u => [u * a, y(u)]), bot = pts(u => [u * a, y(u) - t]);
         d.path([[-a, 0], [a, 0], [a, -t], [-a, -t]].concat([[-a, 0]]), { c: 'soft', dash: '5 3' });
-        d.path(top.concat(bot.slice().reverse()), { fill: fillOf(P), c: P.MS != null && Math.min(P.MS, P.MS_burst) < 0 ? 'bad' : 'ink', w: 1.4, f: 'ip_t ip_m' });
+        if (P.MS != null) { const k = along_(r, P); for (let i = 0; i < 60; i++) { const col = V.ramp(used(P) * k(Math.abs(-1 + (i + 0.5) / 30)), 0, hi); d.path([top[i], top[i + 1], bot[i + 1], bot[i]], { fill: col, c: col, w: 0.5, same: true }); } }
+        d.path(top.concat(bot.slice().reverse()), { close: true, fill: P.MS != null ? null : fillOf(P), c: P.MS != null && Math.min(P.MS, P.MS_burst) < 0 ? 'bad' : 'ink', w: 1.4, f: 'ip_t ip_m' });
         for (const u of [-0.75, -0.45, -0.15, 0.15, 0.45, 0.75]) { const x = u * a, y1 = y(u), h = 0.1 * U; d.path([[x, y1 + h], [x, y1 + 1.5 / d.s]], { c: 'mod', w: 1.6, f: 'ip_b' }); d.path([[x, y1 + 1 / d.s], [x - 3 / d.s, y1 + 8 / d.s], [x + 3 / d.s, y1 + 8 / d.s]], { fill: 'var(--mod)', c: 'none' }); }
         if (P.MS != null) {
           const at = P.proof.where === 'centre' ? [0, y(0) - t / 2] : [a - 0.02 * a, -t / 2]; d.circle(at[0], at[1], 4 / d.s, { fill: 'var(--crit)', c: 'ink' });
@@ -483,8 +484,9 @@
         d.dim([-a, -down + 0.08 * U], [a, -down + 0.08 * U], -1, (narrow ? 'Ø' : 'Plate Ø') + mm(2 * a, 1), { along: 'x', f: 'ip_a' });
       }
       if (ex > 1) d.textPx(8, 16, 'Bending ×' + fmt(ex, 0), { a: 'start', b: 1 });
+      if (Object.values(r.parts).some(p => p.MS != null)) shareBar(d, narrow ? 8 : d.W - 190, narrow ? 34 : d.H / 2 - 24, narrow ? Math.min(220, d.W - 40) : 180, hi);
     }) };
-  const dome3 = { id: 'pd3', title: 'Plate and dome, cut open', sub: () => '3-D, drag to turn, plate bending exaggerated as in A, colour: share of strength', h: 340, wide: true,
+  const dome3 = { id: 'pd3', title: 'Plate and dome, cut open', sub: () => '3-D, drag to turn, plate bending exaggerated as in A, colour: peak share of strength', h: 340, wide: true,
     cad: m => {
       if (!sp(m).injector_plate && !sp(m).injector_dome) return 'Add a face plate or a propellant dome to see this.'; const r = get(m, 'injplate', 'injector_plate', {}, 'Face plate and dome'); if (typeof r === 'string') return r;
       const P = r.parts.injector_plate, D = r.parts.injector_dome, U = Math.max(P ? P.radius * 1e3 : 0, D ? (D.radius + D.thickness) * 1e3 : 0), b = D ? (sp(m).injector_dome.height || 0) * 1e3 : 0, dt = D ? D.thickness * 1e3 : 0;
@@ -504,4 +506,33 @@
       if (D) { const b = (sp(m).injector_dome.height || 0) * 1e3; d.note(...d.at([-b * 0.7, (D.radius * 1e3) * 0.72, 0]), -40, -16, 'Dome' + (used(D) != null ? ', ' + fmt(100 * used(D), 0) + ' % of strength' : ''), { f: 'id_t' }); }
     } };
   V.add('6.13', [bent, Object.assign({ when: m => !!(sp(m).injector_plate || sp(m).injector_dome) }, dome3)]);
+
+  /* ================================================ the picture of the engine: the injector head, the chamber or the face that the page is about (js/focus.js) ================================================ */
+  const mark = C.injMark, HI = '#ffe27a';
+  const page = (ids, task, tags, draw) => C.focus && C.focus.add(ids, { draw: draw || mark.head, tags: m => { if (!has(m) && task !== any && task !== plateTask) return mark.wait(m, ''); const r = task(m); return typeof r === 'string' ? mark.wait(m, r) : tags(m, r).filter(Boolean); } }, 'plain');
+  const stab = m => get(m, ...STAB), injr = m => get(m, ...INJ), any = () => ({}), plateTask = m => (!sp(m).injector_plate && !sp(m).injector_dome ? { none: true } : get(m, 'injplate', 'injector_plate', {}, 'Face plate and dome'));
+  const chamber = (d, m) => mark.zone(d, m, m.xt);
+  const at = (m, k, r, low) => Object.assign(mark.in(m, k, r), low ? { low: true } : {});
+  const modeTag = (m, ac, k, x, low, f) => ac.modes[k] && { t: modeName(k), v: hz(ac.modes[k]), ...at(m, x, 0.6, low), f };
+  const gain = (m, s) => ({ t: 'Gain sum', v: fmt(s.gain_sum, 2), ...at(m, 0.06, 0.4), f: 'dpo dpf' });
+  page('6.3', stab, (m, s) => (s.acoustics && s.acoustics.modes ? [modeTag(m, s.acoustics, '1T', 0.05, false), modeTag(m, s.acoustics, '1R', 0.2, true), modeTag(m, s.acoustics, '1L', 0.6, false), gain(m, s)] : [gain(m, s)]), chamber);
+  page('6.3/chug', stab, (m, s) => [gain(m, s), { t: 'LOx Δp / pc', v: fmt(s.dp_ox_over_pc, 2), ...mark.at(m), f: 'dpo' }, { t: 'Fuel Δp / pc', v: fmt(s.dp_fuel_over_pc, 2), ...mark.at(m), low: true, f: 'dpf' }, { t: 'Gas stays', v: fmt(s.theta_g_ms, 2) + ' ms', ...at(m, 0.5, 0.4) }, s.lag && isNum(s.lag.tau_ms) && { t: 'Combustion lag', v: fmt(s.lag.tau_ms, s.lag.tau_ms < 1 ? 3 : 2) + ' ms', ...at(m, 0.2, 0.4, true) }], (d, m) => { mark.head(d, m); chamber(d, m); });
+  page('6.3/hf', injr, (m, r) => { const h = r.high_frequency; if (!h || !h.modes.length) return [{ t: 'High frequency', v: 'no modes', ...mark.at(m) }];
+    const q = h.combustion, known = h.modes.filter(x => x.result), of = k => { const x = h.modes.find(y => y.mode === k); return x && { t: modeName(k), v: hz(x.f_hz) + (x.result ? ', ' + x.result : ''), ...at(m, k === '1T' ? 0.05 : 0.25, 0.7, k === '1R'), f: 'hfn hft' }; };
+    return [known.length ? { t: 'Modes that may grow', v: known.filter(x => x.result !== 'decays').length + ' of ' + known.length, ...mark.at(m) } : null, of('1T'), of('1R'), isNum(q.sensitive_hz) && { t: 'Most sensitive', v: hz(q.sensitive_hz), ...mark.at(m), low: true, f: 'hft' }]; }, (d, m) => { mark.face(d, m); mark.zone(d, m, m.xmin + 0.6 * m.rAt(m.xmin)); });
+  page('6.5', any, m => { const t = m.task('orifice', 'orifice', ORI), r = t && (t.d || t.prev); if (!r) return [{ t: 'Orifice', v: t && t.err ? 'no result' : t ? 'calculating' : 'press Size', ...mark.at(m) }];
+    return [{ t: 'Hole diameter', v: 'Ø' + mm(r.d_hole * 1e3, 3), ...mark.at(m), f: 'd' }, { t: 'Per hole', v: flow(r.mdot_hole || r.mdot / r.n_holes), ...mark.at(m), low: true }, { t: 'Cd', v: fmt(r.Cd, 3), ...at(m, 0.1, 0.5), f: 'cd' }, isNum(r.K) && { t: 'Cavitation number', v: fmt(r.K, 2), ...at(m, 0.1, 0.5, true) }]; }, mark.face);
+  /* water leaving the face */
+  const spout = (d, m) => { mark.head(d, m); const R = m.rAt(m.xmin); for (const y of [-0.5, 0, 0.5]) for (const k of [-0.2, 0, 0.2]) d.path([[m.xmin, y * R], [m.xmin + 0.9 * R, (y + k) * R]], { c: '#8fd3ff', w: 1.4 }); };
+  const coldTags = (m, r) => ['ox', 'fuel'].flatMap(k => { const dp = dpDesign(m, k), md = dp && atDp(r.rows, F_INJ[k], dp / 1e5); return [{ t: Name(m, k) + ' water flow', v: md == null ? 'not tabulated' : flow(md), ...at(m, 0.12, 0.6, k === 'fuel') }, { t: Name(m, k) + ' CdA', v: fmt(r.injector_cda[k] * 1e6, 2) + ' mm²', ...mark.at(m), low: k === 'fuel', f: k === 'ox' ? 'cdo' : 'cdf' }]; });
+  const dpTag = m => dpDesign(m, 'fuel') && { t: 'At a drop of', v: C.barT(dpDesign(m, 'fuel') / 1e5, 1), ...at(m, 0.35, 0.2) };
+  page('6.10', m => get(m, ...COLD), (m, r) => coldTags(m, r).concat(dpTag(m)), spout);
+  page('6.10/water', m => get(m, ...COLD), (m, r) => coldTags(m, r).filter(t => /water/.test(t.t)).concat(dpTag(m), m.cfg.cooling && (() => { const dp = dpDesign(m, 'fuel'), q = dp && atDp(r.rows.filter(x => x.jacket_ok), 'fuel_jacket_plus_injector_kg_s', dp / 1e5); return q && { t: 'Through jacket too', v: flow(q), ...at(m, 0.6, 1) }; })()), spout);
+  page('6.10/test', m => get(m, ...COLD), (m, r) => { const t = cfTask(m); return ['ox', 'fuel'].flatMap(k => { const c = t && t.circuits[k]; return [{ t: Name(m, k) + ' design CdA', v: fmt(r.injector_cda[k] * 1e6, 2) + ' mm²', ...mark.at(m), low: k === 'fuel', f: k === 'ox' ? 'cdo' : 'cdf' }, { t: Name(m, k) + ' measured', v: c ? fmt(c.cda_mm2, 2) + ' mm²' : 'not tested', ...at(m, 0.12, 0.6, k === 'fuel') }]; }); }, spout);
+  page('6.12', injr, (m, r) => { const b = r.boiling; if (!b) return [{ t: 'Boiling check', v: 'none', ...mark.at(m) }]; return ['fuel', 'ox'].flatMap(k => [{ t: Name(m, k) + ' ' + TT(b[k].T), v: ST[b[k].state], ...mark.at(m), low: k === 'fuel', bad: !b[k].ok }, b[k].p_vap != null && { t: Name(m, k) + ' vapour pressure', v: bar(b[k].p_vap), ...at(m, 0.08, 0.5, k === 'fuel') }]).concat({ t: 'Chamber', v: bar(pc(m)), ...at(m, 0.4, 0.3), f: 'pc' }); });
+  page('6.11', passage, (m, p) => { if (!fc(m)) return [{ t: 'Face plate check', v: 'off', ...mark.at(m), f: 'f_on' }, { t: 'Fuel passage', v: 'Ø' + mm(2 * p.rh, 2), ...at(m, 0.05, 0.5) }, { t: 'Share of each', v: 'Ø' + mm(2 * p.rc, 1), ...at(m, 0.05, 0.5, true) }];
+    const t = get(m, 'fplate', 'injector_face', {}, 'Face plate'); if (typeof t === 'string') return mark.wait(m, t); const h = heat(t);
+    return [{ t: 'Hot face', v: TT(h.hot), x: m.xmin, r: 0.6 * m.rAt(m.xmin), f: 'f_on' }, { t: 'Fuel side', v: TT(h.back), ...mark.at(m), f: 'f_g' }, { t: 'Plate', v: mm(fc(m).thickness * 1e3, 2) + ' thick', ...mark.at(m), low: true, f: 'f_t' }, { t: 'Heat in', v: fmt(h.q / 1e6, 2) + ' MW/m²', x: m.xmin, r: 0.4 * m.rAt(m.xmin), low: true }, t.T_limit != null && { t: 'Plate limit', v: TT(t.T_limit), ...at(m, 0.2, 0.2), f: 'f_l' }]; }, mark.face);
+  page('6.13', plateTask, (m, r) => { if (r.none) return [{ t: 'Not checked', v: 'no sizes yet', ...mark.at(m) }]; const P = r.parts.injector_plate, D = r.parts.injector_dome, part = (p, n, low) => p && p.MS != null && [{ t: n + ' at proof', v: MPa(p.proof.stress) + ' of ' + MPa(p.Sy), ...mark.at(m), low, bad: p.MS < 0 }, { t: n + ' at burst', v: MPa(p.burst.stress) + ' of ' + MPa(p.Su), ...mark.at(m), low, bad: p.MS_burst < 0 }];
+    return [].concat(part(P, 'Plate', false) || [], part(D, 'Dome', true) || [], P ? [{ t: 'Plate thickness', v: mm(P.thickness * 1e3, 2), ...mark.at(m), f: 'ip_t' }, P.needed ? { t: 'Thickness needed', v: mm(P.needed * 1e3, 2), ...mark.at(m), low: true, bad: P.needed > P.thickness, f: 'ip_t' } : null] : []); });
 })(CAE);

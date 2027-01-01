@@ -25,4 +25,11 @@
   /* the engine cut open, a result in colour */
   const open3 = (field, title) => ({ id: 'open-' + field, title, sub: () => '3-D', h: 300, cad: m => (m.L ? { look: [28, 18], at: [0.15 * m.rt, 0, 0], span: 5 * m.rt, cut: 60, field } : need) });
   V.add('4.5/tw', [section, through, open3('wall_t', 'Throat in wall temperature')]);
+
+  /* the picture of the engine: the station of the cut and its hot wall (js/focus.js) */
+  if (C.focus) C.focus.add('4.5/tw', {
+    draw(d, m) { const K_ = C.focus.kit; if (m.S && m.L) K_.cut(d, m, st(m)); },
+    tags: m => { const K_ = C.focus.kit, W = C.coolTags; if (!m.S || !m.L) return [K_.wait(m, 'Wall temperature')]; const x = st(m), i = m.L.T_wc.indexOf(Math.max(...m.L.T_wc)), L = lim(m);
+      return [W.wall(m), W.margin(m), K_.tag('Hot wall, 1-D run', C.T(Math.max(...m.L.T_wg)), K_.at(m, hot(m), 0, true)), K_.tag('Channel side, highest', C.T(m.L.T_wc[i]), K_.at(m, m.L.x[i], m.wallAt(m.L.x[i]), true)), L && K_.tag('Limit', C.T(L), K_.at(m, x, K_.full(m, x)))]; }
+  });
 })(CAE);

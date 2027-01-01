@@ -61,7 +61,7 @@ if (typeof CAE !== 'undefined') (function (C) {
     cv.onmouseleave = () => { pr.hidden = true; };
   };
   const pick = (id, list, now) => '<select id="' + id + '">' + list.map(([v, n]) => '<option value="' + v + '"' + (v === now ? ' selected' : '') + '>' + H(n) + '</option>').join('') + '</select>';
-  const S = { circuit: 0, fire: false, map: null };
+  const S = C.resViews = { circuit: 0, fire: false, map: null };
   const circuitPick = n => many(n) ? '<label>Circuit ' + pick('rv-circ', Array.from({ length: n }, (_, i) => [String(i), String(i + 1)]), String(S.circuit)) + '</label>' : '';
   const wireCircuit = root => { const s = q('#rv-circ', root); if (s) s.onchange = () => { S.circuit = +s.value; render(); }; };
   const nCirc = () => ((engine.cfg || {}).cooling || []).length, circ = () => { if (S.circuit >= nCirc()) S.circuit = 0; return S.circuit; };
@@ -141,10 +141,10 @@ if (typeof CAE !== 'undefined') (function (C) {
     const parts = (under ? '<div class="banner">' + GL.warn + '<span>Coolant side NOT CHECKED at ' + under + ' of ' + d.rows.length + ' stations: the Reynolds number is below ' + fmt(d.Re_low, 0) + '.</span></div>' : '') + '<div class="scrolly">' + dt([['Part'], ['Pressure drop, ' + uP, 1], ['Share, %', 1], ['Highest speed, m/s', 1], ['Lowest Reynolds number', 1], ['Hot wall, ' + ku('T'), 1]], d.parts.map(p => ({ cells: [H(p.name), fmt(kB(p.dp_bar), 2), fmt(p.dp_share * 100, 1), fmt(p.velocity_max, 1), low(p.Re_min), fmt(kT(p.T_wg_max), 0)] }))) + '</div>';
     const table = '<div class="scrolly">' + dt([['x, ' + uL, 1]].concat(many(d.legs) ? [['Pass', 1]] : [], [['Width, ' + uL, 1], ['Height, ' + uL, 1], ['Rib, ' + uL, 1], ['Speed, m/s', 1], ['Reynolds number', 1], ['Pressure, ' + uP, 1], ['Share of the drop, %', 1], ['Coolant, ' + ku('T'), 1], ['Hot wall, ' + ku('T'), 1]]), keep.map(([r, sh]) => ({ cells: [lmm(r.x_mm, U.l === 'in' ? 2 : 1)].concat(many(d.legs) ? [r.leg + 1] : [], [lmm(r.width_mm, dl), lmm(r.height_mm, dl), lmm(r.rib_mm, dl), fmt(r.velocity, 1), low(r.Re), fmt(kB(r.p_bar), uP === 'bar' ? 2 : 1), fmt(sh * 100, 1), fmt(kT(r.T_b), 0), fmt(kT(r.T_wg), 0)]) }))) + '</div>';
     return {
-      html: '<div class="lcol">' + card('rv-cir-c', 'view-circuit', 'Cooling circuit', 'inlet to outlet, share of the pressure drop below', top + '<div id="rv-s"></div>' + legendBar(lo, hi, v => fmt(kB(v), 1), 'Coolant pressure, ' + uP) + parts, circuitPick(d.circuits)) + card('rv-cir-l', 'view-circuit', 'Along the circuit', '', '<div id="rv-c0"></div><div id="rv-c1"></div>')
+      html: '<div class="lcol">' + card('rv-cir-c', 'view-circuit', 'Cooling circuit', many(d.legs) ? 'inlet to outlet, share of the pressure drop below' : 'the flow and the share of each part are on the engine above', top + (many(d.legs) ? '<div id="rv-s"></div>' + legendBar(lo, hi, v => fmt(kB(v), 1), 'Coolant pressure, ' + uP) : '') + parts, circuitPick(d.circuits)) + card('rv-cir-l', 'view-circuit', 'Along the circuit', '', '<div id="rv-c0"></div><div id="rv-c1"></div>')
         + card('rv-cir-t', 'view-circuit', 'Channels by station', 'in the direction of flow' + (n > 1 ? ', every ' + n + ' stations' : ''), table, '<button class="bt sm" id="rv-ccsv">CSV, all stations</button>') + '</div>',
       draw: () => {
-        scheme(q('#rv-s'), d); const o = one.slice().sort((a, b) => a.x_mm - b.x_mm), x = o.map(r => r.x_mm), ch = (h, nm, c, f, unit, dec, xl) => C.chart(q(h), { h: 130, series: [{ n: nm, c, x, y: o.map(f), w: 1.9 }], xlo: x[0], xhi: x[x.length - 1], unit, dec, zero: true, sync: true, xlab: xl });
+        if (q('#rv-s')) scheme(q('#rv-s'), d); const o = one.slice().sort((a, b) => a.x_mm - b.x_mm), x = o.map(r => r.x_mm), ch = (h, nm, c, f, unit, dec, xl) => C.chart(q(h), { h: 130, series: [{ n: nm, c, x, y: o.map(f), w: 1.9 }], xlo: x[0], xhi: x[x.length - 1], unit, dec, zero: true, sync: true, xlab: xl });
         ch('#rv-c0', 'Coolant speed', '--k3', r => r.velocity, 'm/s', 0, null); ch('#rv-c1', 'Reynolds number', '--k2', r => r.Re, '', 0, 'x, mm from the throat');
       },
       wire: root => { wireCircuit(root); const k = Object.keys(d.rows[0]); csv(root, 'rv-ccsv', k, d.rows.map(r => k.map(c => r[c])), 'circuit_' + (d.circuit + 1)); }

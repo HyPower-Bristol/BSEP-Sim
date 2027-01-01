@@ -39,7 +39,6 @@
   table.q td.v select{max-width:112px!important}
   table.q td.v u{min-width:30px}
   table.q td.s{width:76px;padding-left:4px}
-  .tpls{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tcp table.q td.sy{width:auto}
   .tcp table.q td.v{white-space:normal}
 }

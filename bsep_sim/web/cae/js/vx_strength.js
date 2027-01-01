@@ -94,7 +94,7 @@
       const R = (a, b, c_, e, fill, o) => d.path([[a, b], [c_, b], [c_, e], [a, e]], Object.assign({ fill, c: 'ink', w: 1, close: true }, o));
       R(-half, 0, half, t, d.hatch('#cfd4dc', true), { f: 'co' }); R(-w / 2, low, w / 2, 0, COL.fluid, { f: 'chan' }); [-1, 1].forEach(k => R(k * w / 2, low, k * half, 0, d.hatch(V.COL.liner)));
       [-0.3, 0, 0.3].forEach(k => arrow(d, [d.X(k * w), d.Y(low * 0.75)], [d.X(k * w), d.Y(0) + 3], COL.cool));
-      d.dim([-w / 2, low], [w / 2, low], -22, 'span ' + C.mmT(w, 2), { along: 'x' }); d.dim([half, 0], [half, t], -10, '', {});
+      d.dim([-w / 2, low], [w / 2, low], -22, 'span ' + C.mmT(w, 2), { along: 'x' }); d.dim([half, 0], [half, t], -10, C.mmT(t, 2), { side: -1, f: 'co' });
       const NAME = { 'hoop at proof, first yield': 'hoop at proof', 'hoop at burst': 'hoop at burst', 'panel between ribs at proof, first yield': 'span at proof', 'panel between ribs at burst': 'span at burst' }, DASH = ['2 3', '6 3', '10 3 2 3', '14 4'], COLS = ['#1d4ed8', '#7c3aed', '#b45309', '#0f766e'];
       z.forEach((r, k) => { if (r.needed == null) return; const y = r.needed * 1e3; d.path([[-half, y], [half, y]], { c: COLS[k], w: 2, dash: DASH[k], f: /proof/.test(r.criterion) ? 'pf meop' : 'bf meop' }); });
       say(d, 8, 18, 'Given ' + C.mmT(t, 2) + ' (hatched)', { a: 'start', f: 'co', b: 1 });
@@ -120,8 +120,11 @@
       d.frame(m.xmin, 0, m.xmax, sc, { pad: [Math.min(110, free * 0.6), 20, legend + 8, 20] }); V.layers(d, m, m.xmin, m.xmax); d.axis();
       const col = s => (s === 'PASS' ? COL.pass : s === 'FAIL' ? '#dc2626' : '#b45309');
       const badge = (x, y, i, s) => { d.raw('<circle cx="' + n1(x) + '" cy="' + n1(y) + '" r="7.5" fill="' + col(s) + '"/><text x="' + n1(x) + '" y="' + n1(y + 3.5) + '" text-anchor="middle" style="font-size:10px;fill:#fff;stroke:none;font-weight:600">' + (i + 1) + '</text>'); };
-      const put = R.map((r, i) => ({ i, r, x: place(m, sv, r) })), on = put.filter(a => a.x != null && isFinite(a.x)).sort((a, b) => a.x - b.x), rows = [];
-      on.forEach(a => { const x = inX(m, a.x), px = d.X(x), py = d.Y(rout(m, x)); let k = rows.findIndex((e, j) => e <= px - 9 && j >= 0); if (k < 0) k = rows.length; rows[k] = px + 8; const y = d.Y(sc) - 14 - k * 16; line(d, [px, py], [px, y + 7], col(a.r.status)); dot(d, [px, py], 2.5, col(a.r.status)); badge(px, Math.max(9, y), a.i, a.r.status); });
+      const put = R.map((r, i) => ({ i, r, x: place(m, sv, r) })), on = put.filter(a => a.x != null && isFinite(a.x)).sort((a, b) => a.x - b.x);
+      /* checks at one place stand side by side on one leader, so that no leader runs through a number */
+      const spots = []; on.forEach(a => { const px = d.X(inX(m, a.x)), g = spots[spots.length - 1]; if (g && px - g.px < 17) g.l.push(a); else spots.push({ px, x: inX(m, a.x), l: [a] }); });
+      let end = 2; spots.forEach(g => { const w = 16 * g.l.length; g.a = Math.max(end, Math.min(d.W - w - 2, g.px - w / 2)); end = g.a + w + 4; });
+      spots.forEach((g, k) => { const py = d.Y(rout(m, g.x)), y = d.Y(sc) - 14 - (k && g.a - 8 < spots[k - 1].a + 16 * spots[k - 1].l.length ? 18 : 0), c = col((g.l.find(a => a.r.status === 'FAIL') || g.l[0]).r.status); line(d, [g.px, py], [g.a + 8 * g.l.length, y + 8], c); dot(d, [g.px, py], 2.5, c); g.l.sort((a, b) => a.i - b.i).forEach((a, j) => badge(g.a + 8 + 16 * j, Math.max(9, y), a.i, a.r.status)); });
       const w = d.W / cols; R.forEach((r, i) => { const x = 14 + Math.floor(i / per) * w, y = d.H - legend + 12 + (i % per) * step; badge(x, y - 4, i, r.status); let t = r.name.replace('Maximum expected pressure', 'MEOP'); const most = Math.floor((w - 40) / 6.7); if (t.length > most) t = t.slice(0, most - 3).trim() + '...'; say(d, x + 12, y, t + (put[i].x == null ? ' *' : ''), { a: 'start' }); });
       say(d, d.W - 4, d.Y(0) + 16, '* no single place on the wall', { a: 'end', c: 'soft' });
       say(d, 6, 14, 'Green passes, red fails, amber not checked', { a: 'start', c: 'soft' });
@@ -187,7 +190,7 @@
   /* ---- creep ---- */
   const crX = (m, sv) => inX(m, sv.creep.liner_screen.x * 1e3);
   const creepCell = {
-    id: 'ps-creep', title: 'The part that creeps', h: 330, noScale: true, sub: m => { const s = surv(m); return s && isNum(s.creep.liner_screen.fraction) ? atX(crX(m, s)) + ', hot face of the liner, 1-D' : ''; }, box: m => { const s = surv(m); return s && isNum(s.creep.liner_screen.fraction) ? box(m, crX(m, s)) : null; },
+    id: 'ps-creep', title: 'The part that creeps', h: 330, noScale: true, sub: m => { const s = surv(m); return s && isNum(s.creep.liner_screen.fraction) ? atX(crX(m, s)) + ', hot face of the liner, 2-D section temperature' : ''; }, box: m => { const s = surv(m); return s && isNum(s.creep.liner_screen.fraction) ? box(m, crX(m, s)) : null; },
     draw(d, m) {
       const sv = surv(m); if (!sv) return noSurv(m); const a = sv.creep.liner_screen, cr = sv.creep; if (!isNum(a.fraction)) return a.why ? 'Not checked: ' + C.unitText(a.why) + '.' : 'No creep data are held for this liner.';
       const c = cell(d, m, crX(m, sv), { gas: 1.2 }); if (!c) return noCell; const e = c.e, tw = c.tw;
@@ -222,7 +225,7 @@
     }
   };
   const throatCell = {
-    id: 'ps-thcell', title: 'Why the throat opens', h: 340, noScale: true, sub: () => 'section at the throat, elastic',
+    id: 'ps-thcell', title: 'Why the throat opens', h: 340, noScale: true, sub: () => 'section at the throat, elastic, 2-D section temperature',
     draw(d, m) {
       const sv = surv(m); if (!sv) return noSurv(m); const g = sv.throat_growth, c = cell(d, m, m.xt, { gas: 1.2 }); if (!c) return noCell; const e = c.e, tw = c.tw;
       [-0.6, 0, 0.6].forEach(k => { arrow(d, c.px(k * e, tw * 0.2), c.px(k * e, tw * 0.2 + c.H * 0.3), '#dc2626', 2.4, 9); arrow(d, c.px(k * e, c.H + c.H * 0.14), c.px(k * e, c.H - c.co * 0.5), '#1d4ed8', 2.4, 9); });
@@ -415,7 +418,7 @@
       if (al != null) d.path(ell(al), { c: '#1d4ed8', w: 2, dash: '6 3', close: true });
       d.path([[-half, 0.8 * t], [half, 0.8 * t]], { c: 'bad', dash: '3 4' });
       d.dim([-half, 0], [-half, t], -4, '', {}); say(d, d.X(-half) + 8, d.Y(t / 2) + 4, 'liner ' + C.mmT(t, 2), { a: 'start', f: 'ts' }); say(d, d.X(half) - 6, d.Y(0.8 * t) - 5, '0.8 of the wall, counted as through', { a: 'end', c: 'bad' });
-      say(d, 8, d.Y(-0.3 * t) + 4, 'Gas, hot face ' + C.T(r.T_wg), { a: 'start' }); say(d, 8, d.Y(1.25 * t) + 4, 'Coolant side ' + C.T(r.T_wc), { a: 'start' });
+      say(d, 8, d.Y(-0.3 * t) + 4, 'Gas, hot face, 2-D ' + C.T(r.T_wg), { a: 'start' }); say(d, 8, d.Y(1.25 * t) + 4, 'Coolant side ' + C.T(r.T_wc), { a: 'start' });
       para(d, 8, d.H - 8, [al != null ? ['Dashed: largest flaw that survives ' + f.n_fires + ' fires, ' + C.mmT(al, 3) + ' deep, ' + C.mmT(2 * al / asp, 3) + ' long', { b: 1, f: 'fires', c: 'mod' }] : ['No largest flaw: no station lies inside the crack growth data', { b: 1, c: 'bad' }],
         a0 != null ? ['Dark: your flaw, ' + C.mmT(a0, 3) + ' deep' + (isNum(f.fires) ? ', lasts ' + fmt(f.fires, 0) + ' fires' : ''), { c: isNum(f.fires) && f.fires < f.n_fires ? 'bad' : 'ink' }] : ['No flaw depth is given (structures.flaw.depth), so none is drawn', { c: 'soft' }], ['Strain range of a fire ' + fmt(r.strain * 100, 2) + ' %', { f: 'ts', c: 'soft' }]], { up: true });
     }
@@ -430,7 +433,7 @@
       for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i], xa = inX(m, a.x * 1e3), xb = inX(m, b.x * 1e3), t = 7 / d.sy, ya = rout(m, xa) + 3 / d.sy, yb = rout(m, xb) + 3 / d.sy; d.path([[xa, ya], [xb + 0.4 / d.s, yb], [xb + 0.4 / d.s, yb + t], [xa, ya + t]], { fill: col(b), c: 'none' }); }
       const pts = [], hot = l.reduce((a, b) => (b.T_wg > a.T_wg ? b : a), l[0]), at = r => { const x = inX(m, r.x * 1e3); return [d.X(x), d.Y(rout(m, x)) - 10]; };
       if (f.worst) pts.push([at(f.worst), ['Smallest flaw survives', C.mmT(f.allowable * 1e3, 3) + ' deep'], 'fires', 'mod']);
-      pts.push([at(hot), ['Hottest ' + C.T(hot.T_wg), hot.allowable == null ? 'above the data' : 'inside the data'], 'ts', hot.allowable == null ? 'bad' : 'ink']);
+      pts.push([at(hot), ['Hottest, 2-D ' + C.T(hot.T_wg), hot.allowable == null ? 'above the data' : 'inside the data'], 'ts', hot.allowable == null ? 'bad' : 'ink']);
       above(d, pts);
       para(d, 8, d.H - 8, [[(f.not_covered ? 'Grey: ' + f.not_covered + ' of ' + f.stations + ' stations are too hot for the growth data' : 'Every station is inside the growth data'), { b: 1, c: f.not_covered ? 'bad' : 'ink' }], known.length ? ['Colour: flaw that survives, ' + C.mmT(lo, 3) + ' to ' + C.mmT(hi, 3) + ', red smallest'] : null, ['Growth data of wrought IN718, not checked for a printed wall', { c: 'soft' }]], { up: true });
     }
@@ -481,4 +484,51 @@
   V.add('5.9', [boltSection, boltFront, flange3, groove, noJoint]);
   V.add('5.10', [crackView, flawAlong]);
   V.add('5.11', [bore, moveChart]);
+  /* ================================================================ the picture of the engine ================================================================ */
+  if (C.focus && C.focus.struct) {
+    const K = C.focus.kit, Kt = K.tag, Kat = K.at, full = K.full, { page, pend } = C.focus.struct;
+    const wait = (m, t) => pend(m, t, 'st-surv', 'survival');
+    const on = (m, x, side, low) => { const v = inX(m, x); return Kat(m, v, side ? full(m, v) : 0, low); };
+    const withS = f => m => { const sv = surv(m); return sv ? f(m, sv) : [wait(m, 'Pressure checks')]; };
+    const marks = f => (d, m) => { const sv = surv(m); if (sv) f(m, sv).forEach(x => { if (x != null && isFinite(x)) K.cut(d, m, inX(m, x)); }); };
+    const lowMS = sv => sv.members.flatMap(r => ['proof', 'burst'].filter(k => isNum(r[k].MS)).map(k => ({ r, k, v: r[k].MS, x: r[k].x_mm }))).sort((a, b) => a.v - b.v)[0];
+    const lowBk = sv => ['startup', 'steady', 'shutdown'].flatMap(c => ['ligament', 'ring_on_ties'].map(k => Object.assign({ c, k }, sv.buckling[c][k]))).filter(a => isNum(a.MS)).sort((a, b) => a.MS - b.MS)[0];
+    const msTag = (n, v, at) => Kt(n, ms(v), at, { bad: v < 0 });
+    const proofT = (m, sv, low) => Kt('Proof test', gbar(sv.proof_bar), on(m, 0.6 * m.xmin, true, low)), burstT = (m, sv, low) => Kt('Burst', gbar(sv.burst_bar), on(m, m.xt, true, low));
+    const creepT = (m, sv, low) => { const a = sv.creep.liner_screen; return Kt('Creep life used', isNum(a.fraction) ? pct(a.fraction) : 'not checked', on(m, a.x * 1e3 || m.xt, false, low), { bad: a.fraction > 1 }); };
+    const NAME = { startup: 'at start-up', steady: 'steady', shutdown: 'at shutdown' };
+
+    page('5.5', withS((m, sv) => { const a = lowMS(sv), b = lowBk(sv); return [proofT(m, sv), burstT(m, sv), a && msTag('Lowest strength margin', a.v, on(m, a.x, false)), b && msTag('Lowest buckling margin', b.MS, on(m, b.x_mm, false, true)), creepT(m, sv, true)]; }), marks((m, sv) => { const a = lowMS(sv); return [a && a.x]; }));
+    page('5.5/list', withS((m, sv) => { const R = sv.checklist.rows, n = t => R.filter(r => r.status === t).length, f = n('FAIL'), x = R.filter(r => r.status === 'FAIL').map(r => place(m, sv, r)).find(v => v != null && isFinite(v));
+      return [Kt('Failed', f + ' of ' + R.length + ' checks', on(m, x == null ? m.xt : x, false), { bad: f > 0 }), Kt('Not checked', String(n('NOT CHECKED')), on(m, 0.5 * m.xmin, true)), Kt('Passed', String(n('PASS')), on(m, 0.75 * m.xmin, false, true)), proofT(m, sv, true)]; }), marks((m, sv) => sv.checklist.rows.filter(r => r.status === 'FAIL').map(r => place(m, sv, r))));
+    page('5.5/proof', withS((m, sv) => { const a = lowMS(sv), z = sv.sizing.filter(r => r.part === 'closeout'), need = Math.max(...z.map(r => r.needed || 0));
+      return [proofT(m, sv), burstT(m, sv), a && msTag('Lowest margin, ' + a.k, a.v, on(m, a.x, false)), z.length && Kt('Outer wall given', C.mmT(z[0].given * 1e3, 2), on(m, m.xmin * 0.4, true, true)), need > 0 && Kt('Outer wall needed', C.mmT(need * 1e3, 2), on(m, m.xt, true, true), { bad: need > z[0].given })]; }), marks((m, sv) => { const a = lowMS(sv); return [a && a.x]; }));
+    page('5.5/split', withS((m, sv) => { const L = lsRow(sv, 'liner', 0), O = lsRow(sv, 'closeout', 0), R = lsRow(sv, 'rib', 0), H_ = lsRow(sv, 'liner', 1); if (!L || !O || !R || !H_) return [Kt('Load split', 'no result', on(m, m.xt, false))];
+      return [Kt('Liner hoop, pressure', MPa(L.pm / 1e6), on(m, L.x * 1e3, false)), Kt('Liner, held expansion', MPa(H_.restraint / 1e6), on(m, H_.x * 1e3, false, true)), Kt('Outer wall hoop', MPa(O.pm / 1e6), on(m, O.x * 1e3, true)), Kt('Ribs pulled', MPa(R.pm / 1e6), on(m, R.x * 1e3, true, true))]; }), marks((m, sv) => [0, 1].map(k => (lsRow(sv, 'liner', k) || {}).x * 1e3)));
+    page('5.5/buckling', withS((m, sv) => { const B = sv.buckling, low = k => ['startup', 'steady', 'shutdown'].map(c => Object.assign({ c }, B[c][k])).filter(a => isNum(a.MS)).sort((a, b) => a.MS - b.MS)[0], l = low('ligament'), r = low('ring_on_ties'), u = low('unsupported_liner');
+      return [l && msTag('Between ribs, ' + NAME[l.c], l.MS, on(m, l.x_mm, false)), r && msTag('Ring on ribs, ' + NAME[r.c], r.MS, on(m, r.x_mm, true)), Kt('Coolant pressure', gbar(sv.meop_bar), on(m, 0.6 * m.xmin, true, true)), u && Kt('Liner with nothing holding', ms(u.MS), on(m, u.x_mm == null ? m.xt : u.x_mm, false, true))]; }), marks((m, sv) => { const b = lowBk(sv); return [b && b.x_mm]; }));
+    page('5.5/creep', withS((m, sv) => { const a = sv.creep.liner_screen; if (!isNum(a.fraction)) return [creepT(m, sv)]; const x = a.x * 1e3;
+      return [creepT(m, sv), Kt('Hot face there, 2-D', C.T(a.T), on(m, x, true)), Kt('Held at yield', MPa(a.stress / 1e6), on(m, x, false, true)), Kt('Fires', fmt(sv.creep.n_fires, 0) + ' of ' + fmt(sv.creep.burn_time, 1) + ' s', on(m, 0.6 * m.xmin, true, true))]; }), marks((m, sv) => [sv.creep.liner_screen.x * 1e3]));
+    page('5.5/throat', withS((m, sv) => { const g = sv.throat_growth, pc = v => (v > 0 ? '+' : '') + fmt(v * 100, 2) + ' %';
+      return [Kt('Throat radius, held', (g.ring.dr > 0 ? '+' : '') + C.mmT(g.ring.dr * 1e3, 3), on(m, m.xt, false)), Kt('Throat area', pc(g.ring.area_ratio - 1), on(m, m.xt, true)), Kt('Chamber pressure', pc(g.ring.dpc_frac), on(m, 0.6 * m.xmin, false, true)), Kt('Thrust, same flow', pc(g.ring.dthrust_frac), on(m, m.xmax, false, true))]; }), marks(m => [m.xt]));
+    page('5.5/trapped', withS((m, sv) => { const t = sv.trapped, h = t.heating_to_reach; if (!h) return [Kt('Trapped coolant', 'not checked', on(m, m.xt, true))];
+      return [Kt('MEOP after heating', isNum(h.MEOP) ? C.dT(h.MEOP, 1) : 'not reached', on(m, 0.5 * m.xmin, true)), Kt('Proof after heating', isNum(h.proof) ? C.dT(h.proof, 1) : 'not reached', on(m, m.xt, true)), t.worst && Kt('Soak-back bound', C.dT(t.worst.T2 - t.worst.T0, 0), on(m, m.xt, false, true)), Kt('MEOP', C.barT(pAbs(m, sv, 'meop_bar'), 0, '(abs)'), on(m, 0.75 * m.xmin, false, true))]; }), (d, m) => { if (surv(m)) K.jacket(d, m); });
+
+    /* the joints at the injector end */
+    const end = (m, low) => on(m, m.xmin, true, low);
+    page('5.5/joints', m => { const s = st(m); if (!s.flange && !s.injector_plate && !s.injector_dome) return [Kt('Joint sizes', 'not given', end(m))];
+      const sv = surv(m); if (!sv) return [wait(m, 'Joint checks')]; const f = (sv.optional || {}).flange, j = sv.joints || {}, l = [], add = (n, v, low) => { if (isNum(v)) l.push(msTag(n, v, end(m, low))); };
+      if (f) { add('Bolts at proof', f.MS_proof); add('Bolts at burst', f.MS_uts, true); add('Joint opening', f.separation_margin); }
+      [['injector_plate', 'Face plate'], ['injector_dome', 'Dome']].forEach(([k, n]) => { if (j[k]) add(n, Math.min(...[j[k].MS, j[k].MS_burst].filter(isNum)), true); }); return l.length ? l : [Kt('Joint checks', 'not checked', end(m))]; }, (d, m) => K.ring(d, m, m.xmin, 5));
+    page('5.9', m => { if (!joints(m).length) return [Kt('Bolted joints', 'none in this design', end(m))]; const q = joint(m); if (q.wait) return [pend(m, 'Joint check', 'st-joints', 'joints')];
+      const { r } = q, one = (n, id, low) => { const a = row(r, id); return isNum(a.margin) ? msTag(n, a.margin, end(m, low)) : null; }, sq = row(r, 'squeeze');
+      return [Kt('Bolts', q.n + ' × ' + q.bolt, end(m)), Kt('Seal diameter', C.mmT(2 * q.rs, 1), end(m, true)), isNum(sq.value) && Kt('Seal squeeze', fmt(sq.value * 100, 0) + ' %', end(m), { bad: sq.status === 'FAIL' }), Kt('Joint', r.status === 'PASS' ? 'passes' : r.status === 'FAIL' ? 'fails' : 'not fully checked', end(m, true), { bad: r.status === 'FAIL' })]; }, (d, m) => K.ring(d, m, m.xmin, 5));
+    page('5.10', m => { const f = flaw(m); if (!f) return [pend(m, 'Flaw check', 'st-flaw', 'flaw')]; if (!f.rows.length) return [Kt('Flaw check', 'not checked', on(m, m.xt, false))]; const r = flawRow(f), x = r.x * 1e3, a0 = given(m, f);
+      return [f.worst ? Kt('Survivable flaw depth', C.mmT(f.allowable * 1e3, 3), on(m, x, false)) : Kt('Survivable flaw depth', 'none known', on(m, x, false)), Kt('Hot face there, 2-D', C.T(r.T_wg), on(m, x, true)), a0 != null && isNum(f.fires) ? Kt('Your flaw lasts', fmt(f.fires, 0) + ' fires', on(m, x, false, true), { bad: f.fires < f.n_fires }) : Kt('Your flaw', 'not given', on(m, x, false, true)), Kt('Too hot to judge', fmt(f.not_covered || 0, 0) + ' of ' + f.stations + ' stations', on(m, 0.6 * m.xmin, true, true))]; },
+      (d, m) => { const f = flaw(m); if (f && f.rows.length) K.cut(d, m, inX(m, flawRow(f).x * 1e3)); });
+    page('5.11', m => { const p = dist(m); if (!p) { const t = m.task('st-pstrain', 'print_strain', {}); return [Kt('Print distortion', t && t.busy ? 'calculating' : t && t.err ? 'no result' : 'not run', on(m, m.xt, false))]; }
+      const tol = p.tolerance != null ? p.tolerance * 1e3 : null, mv = v => (v > 0 ? '+' : '') + C.mmT(v, 3), w = distRows(p).reduce((a, b) => (Math.abs(b.cut) > Math.abs(a.cut) ? b : a));
+      return [Kt('Largest movement', mv(w.cut), on(m, w.x, false), { bad: tol != null && Math.abs(w.cut) > tol }), Kt('Throat radius', mv(p.move_throat * 1e3), on(m, p.x_throat * 1e3, false, true)), Kt('Throat area', (p.area_change > 0 ? '+' : '') + fmt(p.area_change * 100, 2) + ' %', on(m, p.x_throat * 1e3, true)), tol != null && Kt('Tolerance', '±' + C.mmT(tol, 3), on(m, 0.6 * m.xmin, true, true))]; },
+      (d, m) => { const p = dist(m); if (!p) return; const w = distRows(p).reduce((a, b) => (Math.abs(b.cut) > Math.abs(a.cut) ? b : a)); K.cut(d, m, w.x); K.cut(d, m, p.x_throat * 1e3); });
+  }
 })(CAE);

@@ -170,6 +170,14 @@
   };
   const secTitle = m => (/^like/.test(kind(m)) ? 'the two fans, cut through their holes' : kind(m) === 'orifice' ? 'one hole of each side, positions not given' : 'cut along its axis');
   const elemView = { id: 'el', title: 'One element', sub: secTitle, h: 380, wide: true, draw: withRes(section) };
+  /* the element without its sizes and spray cones, in a frame with the room a page asks for, for the pages that write their own beside it. Returns its extent
+     [z0, -u, z1, u], or a sentence while there is no result */
+  C.injElement = (d, m, pad) => {
+    const r = res(m); if (typeof r === 'string') return r; const E = elem(m, r), imp = IMP.test(E.kind), front = E.pintle ? E.pintle.end + 0.8 * E.Rb : imp ? 1.6 * Math.max(...E.imp.map(p => p.z_mm)) : Math.max(0.55 * E.Rb, 2.5);
+    const U = (E.pintle ? 1.5 : /^like/.test(E.kind) ? 2.08 : 1) * E.Rb; d.frame(E.back, -U, front, U, { pad });
+    if (imp) fans(E).forEach(e => { drawElem(d, e, { ou: e.ou }); jets(d, e, { ou: e.ou, len: front }); d.axis(e.ou); }); else { drawElem(d, E); d.axis(); }
+    return d.ext;
+  };
 
   /* ---- the element in 3-D, cut open ---- */
   const S = () => V.solid;
@@ -334,13 +342,13 @@
   /* ================================================================ 6.2 spray and jets ================================================================ */
   /* the full angle of each stream that has one, from the result */
   const angleOf = (m, r) => { const E = elem(m, r); if (E.swirls.length) return { E, sheets: E.swirls.filter(w => w.angle != null).map(w => ({ k: w.key, u: w.u, r: w.r, z: w.exit, half: w.angle / 2 })) }; if (E.pintle && E.pintle.half != null) return { E, sheets: [{ k: E.pintle.key, u: 0, r: E.pintle.D / 2, z: E.pintle.skip + E.pintle.span / 2, half: E.pintle.half, unv: true }] }; return { E, sheets: [] }; };
+  /* where each sheet of the outer ring meets the wall, mm past the face */
+  const wallHits = (F, sheets) => { const Rc = F.chamber_bore_d_mm / 2, outer = Math.max(...F.rings.map(q => q.radius_mm)); return sheets.map(s => ({ s, x: s.z + (Rc - outer - s.u - s.r) / Math.tan(s.half * RAD) })).filter(h => h.s.half < 89); };
   const chamberSpray = { id: 'spray', title: 'Spray in the chamber', h: 360, wide: true, box: m => [m.xmin, 0, m.xmin + 2.2 * m.rAt(m.xmin), m.rAt(m.xmin)],
     sub: m => (IMP.test(kind(m)) ? 'half section, jets and their resultant as straight lines' : 'half section, straight sheets from the exit angle, no gas drag or break-up'),
     draw: withRes((d, m, r) => {
       const F = r.face, { E, sheets } = angleOf(m, r); if (!F) return 'Element positions are not given for this injector.'; if (!sheets.length && !E.imp) return 'No spray angle is held for plain jets. The jets below show their velocity.';
-      const Rc = F.chamber_bore_d_mm / 2, narrow = d.W < 600, rings = F.rings.map(q => q.radius_mm);
-      /* where each sheet of the outer ring meets the wall */
-      const outer = Math.max(...rings), hits = sheets.map(s => ({ s, x: s.z + (Rc - outer - s.u - s.r) / Math.tan(s.half * RAD) })).filter(h => h.s.half < 89);
+      const Rc = F.chamber_bore_d_mm / 2, narrow = d.W < 600, rings = F.rings.map(q => q.radius_mm), outer = Math.max(...rings), hits = wallHits(F, sheets);
       const far = E.imp ? Math.max(...E.imp.map(p => p.z_mm)) * 3.5 : Math.max(...hits.map(h => h.x), Rc * 0.6) * 1.35, len = Math.min(Math.max(far, Rc * 2.4), m.xt - m.xmin);
       d.frame(-Rc * 0.22, 0, len, Rc * 1.12, { pad: [34, narrow ? 10 : 30, 44, narrow ? 10 : 30] });
       d.path([[-Rc * 0.22, 0], [0, 0], [0, Rc], [-Rc * 0.22, Rc]], { fill: d.hatch(V.COL.shell), c: 'ink' });
@@ -538,4 +546,64 @@
       const p = m.t1.perf; say(d, d.W / 2, d.H - 5, (narrow ? 'Design c* ' : 'The design uses the input: c* ') + fmt(p.cstar, 0) + ' of ' + fmt(p.cstar_ideal, 0) + ' m/s ideal', { f: 'etai', c: 'soft' });
     } };
   V.add('6.8', [Object.assign({ when: has }, burn)]);
+
+  /* ================================================ the picture of the engine: the injector head and what leaves its face (js/focus.js) ================================================ */
+  const HI = '#ffe27a', LIT = { ox: '#6fb1ff', fuel: '#f0994f' };
+  const mark = C.injMark = {
+    head: (d, m) => d.path([[m.x0inj, -m.rmax], [m.xmin, -m.rmax], [m.xmin, m.rmax], [m.x0inj, m.rmax]], { close: true, c: HI, w: 2.2 }),
+    face: (d, m) => d.path([[m.xmin, -m.rAt(m.xmin)], [m.xmin, m.rAt(m.xmin)]], { c: HI, w: 5 }),
+    zone: (d, m, x1, fill) => { const p = V.wall(m, m.xmin, x1); d.path(p.concat(p.slice().reverse().map(q => [q[0], -q[1]])), { fill: fill || 'rgba(255,226,122,.16)', c: HI, w: 1.4 }); },
+    /* the points of the injector head */
+    at: m => ({ x: (m.x0inj + m.xmin) / 2, r: 0.75 * m.rAt(m.xmin) }), in: (m, k, r) => ({ x: m.xmin + k * (m.xt - m.xmin), r: r * m.rAt(m.xmin) }),
+    /* in place of the tags while there is no result */
+    wait: (m, say) => [/^(Sizing|Calculating|Comparing)/.test(say) ? { t: 'Injector', v: 'calculating', ...mark.at(m) } : !has(m) ? { t: 'No injector yet', v: 'add one on 6.1', ...mark.at(m) } : { t: 'Injector', v: 'no result', ...mark.at(m) }]
+  };
+  const rings = r => ((r.face && r.face.rings) || []);
+  const ringMarks = (d, m, r, only) => rings(r).forEach((q, i) => { if (only != null && i !== only) return; for (const s of q.radius_mm > 0 ? [1, -1] : [1]) d.path([[m.xmin - 7, s * q.radius_mm], [m.xmin + 7, s * q.radius_mm]], { c: HI, w: 3 }); });
+  /* what leaves each ring, drawn to len past the face or to the wall */
+  const sprayMarks = (d, m, r, len) => {
+    const { E, sheets } = angleOf(m, r);
+    rings(r).forEach(q => { for (const side of q.radius_mm > 0 ? [1, -1] : [1]) for (const h of sheets) for (const sg of [1, -1]) {
+      const y = side * q.radius_mm + h.u + sg * h.r, t = Math.tan(Math.min(h.half, 85) * RAD), x = m.xmin + h.z, n = Math.max(0, Math.min(len, (m.rAt(x) - sg * y) / t));
+      d.path([[x, y], [x + n, y + sg * n * t]], { c: LIT[h.k], w: 1.4 });
+    } });
+    if (E.imp) { const z = Math.max(...E.imp.map(p => p.z_mm)); rings(r).forEach(q => { for (const s of q.radius_mm > 0 ? [1, -1] : [1]) d.path([[m.xmin, s * q.radius_mm], [m.xmin + Math.min(len, 3 * z), s * q.radius_mm]], { c: HI, w: 2, dash: '5 3' }); }); }
+  };
+  const page = (ids, tags, draw, field) => C.focus && C.focus.add(ids, {
+    draw: (d, m) => { const r = res(m); draw(d, m, typeof r === 'string' ? null : r); },
+    tags: m => { const r = res(m); return typeof r === 'string' ? mark.wait(m, r) : tags(m, r).filter(Boolean); } }, field);
+  const headDraw = (d, m, r) => { mark.head(d, m); if (r) ringMarks(d, m, r); };
+  const count = (m, r) => { const n = m.cfg.orifice_injector ? null : (r.face && r.face.elements && r.face.elements.length) || inj(m).n_elements; return n ? { t: 'Elements', v: String(n), ...mark.at(m), f: 'n' } : { t: 'Holes', v: m.cfg.orifice_injector.n_holes_ox + ' + ' + m.cfg.orifice_injector.n_holes_fuel, ...mark.at(m), f: 'nho nhf' }; };
+  const drops = (m, r) => ['ox', 'fuel'].map(k => ({ t: Cap(name(m, k)) + ' Δp', v: C.barT(r.geometry.circuits[k].dp_bar, 1), ...mark.at(m), low: k === 'fuel', f: k === 'ox' ? 'dpo' : 'dpf' }));
+  const perElement = (m, r) => ['ox', 'fuel'].map(k => ({ t: Cap(name(m, k)) + ' per element', v: flow(r.geometry.circuits[k].mdot_kg_s / (r.geometry.operating.n_elements || 1)), ...mark.at(m), low: k === 'fuel' }));
+  const body = (m, r) => { const E = elem(m, r); return E.kind === 'orifice' ? null : { t: 'Element body', v: dia(2 * E.Rb, 1), ...mark.in(m, 0.06, 0.5), low: true }; };
+  page('injector 6.1', (m, r) => [count(m, r)].concat(drops(m, r), body(m, r)), headDraw, 'plain');
+  C.focus && C.focus.add('6.1/*', { draw: (d, m) => { mark.head(d, m); const r = res(m), i = parseInt(C.focus.id().slice(8), 10) - 1; if (typeof r !== 'string') ringMarks(d, m, r, i); }, tags: m => {
+    const r = res(m), i = parseInt(C.focus.id().slice(8), 10) - 1; if (typeof r === 'string') return mark.wait(m, r); const F = r.face, q = rings(r)[i]; if (!q) return [count(m, r)];
+    const g = wg(r) && r.wall_gas.rings[i], at = { x: m.xmin, r: q.radius_mm };
+    return [{ t: 'Ring ' + (i + 1), v: q.n + (q.n === 1 ? ' element' : ' elements'), ...at }, { t: 'Ring radius', v: mm(q.radius_mm, 1), ...at, low: true }, { t: 'Wall gap', v: mm(F.chamber_bore_d_mm / 2 - q.radius_mm - F.body_radius_mm, 1), ...mark.in(m, 0.08, 0.9) }, g && { t: 'O/F of the ring', v: fmt(g.of, 2), ...mark.in(m, 0.12, 0.5), low: true }].filter(Boolean); } }, 'plain');
+  const smallTag = (m, r) => { const s = smallest(r); return s && { t: 'Smallest ' + PASS[s[1]], v: mm(s[0]), ...mark.in(m, 0.05, 0.5), low: true }; };
+  page('6.4', (m, r) => [count(m, r), ...perElement(m, r), body(m, r), smallTag(m, r)], headDraw, 'plain');
+  page('6.2', (m, r) => {
+    const F = r.face, { sheets, E } = angleOf(m, r), J = (r.jets && r.jets.circuits) || [], hits = F ? wallHits(F, sheets) : [];
+    return hits.sort((a, b) => a.x - b.x).map(h => ({ t: Cap(name(m, h.s.k)) + ' meets wall', v: mm(h.x, 1), x: m.xmin + h.x, r: m.rAt(m.xmin + h.x), low: h.s.k === 'fuel', f: h.s.k === 'ox' ? 'cone' : 'e_cf' }))
+      .concat(sheets.map(s => ({ t: Cap(name(m, s.k)) + (s.unv ? ' half-angle, unvalidated' : ' cone angle'), v: deg(s.unv ? s.half : 2 * s.half), ...mark.in(m, 0.04, 0.35), low: s.k === 'fuel' })))
+      .concat(E.imp ? [{ t: 'Jets meet at', v: mm(Math.max(...E.imp.map(p => p.z_mm)), 1), ...mark.in(m, 0.05, 0.4) }] : [], J.map((j, i) => ({ t: Cap(name(m, i ? 'fuel' : 'ox')) + ' velocity', v: fmt(j.velocity, 1) + ' m/s', ...mark.at(m), low: !!i })));
+  }, (d, m, r) => { mark.head(d, m); if (r) sprayMarks(d, m, r, m.xt - m.xmin); }, 'plain');
+  page('6.6', (m, r) => { const c = r.coax && r.coax.sheets; if (!c) return [{ t: 'Sheets', v: 'bi-swirl elements only', ...mark.at(m) }];
+    return [{ t: 'Recess', v: isNum(c.recess_mm) ? mm(c.recess_mm) : 'not given', ...mark.at(m), f: 'rec l_rec' }, { t: 'Recess to the wall', v: mm(c.collision_length_mm), ...mark.at(m), low: true }, { t: Cap(name(m, 'ox')) + ' cone angle', v: deg(c.angles_full_deg.inner_exit), ...mark.in(m, 0.05, 0.4), f: 'cone' }, { t: 'Fuel cone angle', v: deg(c.angles_full_deg.outer_exit), ...mark.in(m, 0.05, 0.4), low: true }, isNum(c.recess_number) && { t: 'Recess number', v: fmt(c.recess_number, 2), ...mark.in(m, 0.15, 0.2) }];
+  }, (d, m, r) => { mark.face(d, m); if (r) sprayMarks(d, m, r, 0.35 * m.rAt(m.xmin)); }, 'plain');
+  page('6.7', (m, r) => { const F = r.face; if (!F || !F.elements || !F.elements.length) return [count(m, r), { t: 'Positions', v: 'not given', ...mark.at(m) }];
+    const q = F.rings[F.rings.length - 1], fails = F.checks.filter(x => !x.ok).length, gap = F.chamber_bore_d_mm / 2 - q.radius_mm - F.body_radius_mm;
+    return [count(m, r), { t: 'Layout checks', v: fails ? fails + ' fail' : 'pass', ...mark.in(m, 0.2, 0.2), bad: fails > 0 }, { t: 'Chamber bore', v: dia(F.chamber_bore_d_mm, 1), ...mark.in(m, 0.1, 1) }, { t: 'Ring radius', v: mm(q.radius_mm, 1), x: m.xmin, r: q.radius_mm, low: true }, { t: 'Wall gap', v: mm(gap, 1), x: m.xmin, r: q.radius_mm + F.body_radius_mm + gap / 2 }, { t: 'Element body', v: dia(2 * F.body_radius_mm, 1), ...mark.at(m), low: true }];
+  }, (d, m, r) => { mark.face(d, m); if (r) ringMarks(d, m, r); }, 'plain');
+  const wallOf = g => g.wall.find(w => w.at_wall && !w.error) || g.wall[0];
+  page('6.9', (m, r) => { const g = wg(r); if (!g) return [{ t: 'Wall gas', v: 'no result', ...mark.at(m) }]; const w = wallOf(g), h = (w.walls || []).find(s => s.place === 'hottest'), lim = m.t1.limit_defs.T_wg_max && m.t1.limit_defs.T_wg_max.max;
+    return [{ t: 'O/F at the wall', v: fmt(w.of, 2), ...mark.in(m, 0.12, 1), f: 'emx' }, w.T_gas_K && { t: 'Gas at the wall', v: C.T(w.T_gas_K, 0), ...mark.in(m, 0.45, 1) }, h && { t: 'Hottest wall', v: C.T(h.T_wall_K, 0), x: h.x_mm, r: m.rAt(h.x_mm), bad: !!lim && h.T_wall_K > lim }, { t: 'Engine O/F', v: fmt(g.of, 2), ...mark.in(m, 0.25, 0.15), low: true }];
+  }, (d, m) => { for (const s of [1, -1]) d.path(V.wall(m, m.xmin, m.xt).map(p => [p[0], s * (p[1] - 2.5)]), { c: HI, w: 3 }); }, 'plain');
+  const cstar = m => { const t = task(m, 'injcstar', 'injector_cstar', {}, 'Efficiency comparison'); return t.err ? { err: true } : t.d || t.prev || null; };
+  C.focus && C.focus.add('6.8', {
+    draw: (d, m) => { const q = cstar(m), md = q && q.model; if (md) mark.zone(d, m, Math.min(m.xt, m.xmin + md.L95 * 1000)); },
+    tags: m => { const q = cstar(m), p = m.t1.perf; if (!q || q.err) return [{ t: 'c* efficiency', v: q ? 'no result' : 'calculating', ...mark.in(m, 0.5, 0.5) }]; const md = q.model, at = mark.in(m, 0.5, 0.4);
+      return [{ t: 'c* efficiency, input', v: fmt(q.eta_input, 3), ...at, f: 'etai' }, md && { t: 'Model, fails tests', v: fmt(md.eta_cstar, 3), ...at, low: true }, md && { t: '95 % vaporised after', v: mm(md.L95 * 1000, 0), x: Math.min(m.xt, m.xmin + md.L95 * 1000), r: m.rAt(Math.min(m.xt, m.xmin + md.L95 * 1000)) }, { t: 'Injector to throat', v: mm(m.xt - m.xmin, 0), x: m.xt, r: m.rt, low: true }, { t: 'c* of the design', v: fmt(p.cstar, 0) + ' m/s', ...mark.in(m, 0.2, 0.2) }].filter(Boolean); } }, 'plain');
 })(CAE);

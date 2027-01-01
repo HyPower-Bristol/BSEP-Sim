@@ -164,18 +164,18 @@
   ST.nozzle = {
     html: () => skeleton(
       C.NZB.exp()
-      + card('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient and the separation pressure', '<div id="ch-wallx"></div><div id="ch-wallp"></div>')
+      + card('sec-wallp', 'separation', 'Wall pressure', '1-D isentropic, against ambient and the separation pressure', '<div id="ch-wallp"></div>')
       + C.bellCard.html()
       + chartCard('sec-mach', 'perf', 'Mach number', '1-D isentropic from the area ratio', 'ch-mach')
       + card('sec-side', 'side-load', 'Side load at start', 'separated flow, unvalidated', '<div class="act"><button class="bt sm" id="sdRun">Work out the side load</button></div><div id="sdOut"></div><div id="ch-side"></div>')
       + card('sec-contour', 'contour', 'Contour', 'chamber and nozzle, gas side', '<div class="act"><button class="bt sm" id="ctUp">Contour from a file</button><button class="bt sm" id="ctBack" hidden>Remove the file contour</button><span class="hint" id="ctMsg"></span>' + wk('contour-file', '') + '<select id="ctUnit" aria-label="Unit of the file"><option value="">Unit from the file</option><option value="mm">mm</option><option value="in">inch</option><option value="m">m</option></select><input type="file" id="ctIn" accept=".csv,.dxf" hidden></div><div id="ch-contour"></div>')
       + C.NZB.html()
-      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="dr-size"></div><div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
+      + card('sec-size', 'size-limits', 'Size limits', 'what can be made or measured', '<div id="szForm"></div><div class="act"><button class="bt sm" id="szFit">What would fit</button></div><div id="szOut2"></div>')
       + card('sec-losses', 'delivered', 'Where the ' + SY.isp + ' goes', 'ideal to delivered', '<div id="lossTbl"></div>')
       + card('sec-alt', 'sweep', 'Against altitude', 'sea level to vacuum', '<div class="sub2">' + SY.isp + ' with c* efficiency, 1-D</div><div id="ch-alt"></div><div class="sub2">Thrust of this nozzle</div><div id="ch-alt2"></div><div id="altTxt"></div>')
       + C.NZB.alt()
       + card('sec-flow', 'cfd-gas', 'Two dimensions against one', 'inviscid gas flow', '<div id="ch-fl1"></div><div id="ch-fl2"></div><div id="flCmp"></div>') + C.NZB.flow()
-      + card('sec-exhaust', 'exhaust-loads', 'Exhaust on the stand', 'deflector and plume radiation, unvalidated', '<div id="xhPic"></div><div class="act"><button class="bt sm" id="xhRun">Work out the loads</button></div><div class="nzgrid two2"><div id="xhForm"></div><div id="xhOut"></div></div>')
+      + card('sec-exhaust', 'exhaust-loads', 'Exhaust on the stand', 'deflector and plume radiation, unvalidated', '<div class="act"><button class="bt sm" id="xhRun">Work out the loads</button></div><div class="nzgrid two2"><div id="xhForm"></div><div id="xhOut"></div></div>')
       + card('sec-sweeps', 'sweep', 'The nozzle over the area ratio', 'size, thrust coefficient, exit and separation', '<div id="ch-eps"></div>') + C.NZB.sweeps(),
       inspector() + ['sdExp', 'sdGeo', 'sdCham', 'sdThr', 'sdBell', 'sdPerf'].map(x => '<div class="panelbox" id="' + x + '"></div>').join('')),
     update() {

@@ -12,11 +12,11 @@
   const CN = { WATER: 'water', IPA: 'isopropanol', ETHANOL: 'ethanol', LOX: 'liquid oxygen' }, cool = m => [].concat(m.cfg.cooling || [])[0] || {}, cname = m => { const c = cool(m).coolant || ''; return CN[c] || c; };
 
   /* the property curves of a material, from the same store as the cards (br_material.js) */
-  const waiting = new Set(), redraw = n => (A.mcurves[n] === null ? setTimeout(redraw, 200, n) : (waiting.delete(n), V.draw()));
+  const waiting = new Set(), redraw = n => (A.mcurves[n] === null ? setTimeout(redraw, 200, n) : (waiting.delete(n), V.draw(), C.drawView()));
   const curves = n => {
     const all = (A.mcurves = A.mcurves || {}); if (all[n] === null && !waiting.has(n)) { waiting.add(n); setTimeout(redraw, 200, n); }      /* a card asked first: it redraws only itself */
     if (all[n] !== undefined) return all[n]; all[n] = null;
-    fetch('/api/materials/' + encodeURIComponent(n) + '/curves?n=60').then(r => (r.ok ? r.json() : Promise.reject(new Error('none')))).then(d => { all[n] = d; }, () => { all[n] = false; }).then(() => { C.BM.draw(); V.draw(); }); return null;
+    fetch('/api/materials/' + encodeURIComponent(n) + '/curves?n=60').then(r => (r.ok ? r.json() : Promise.reject(new Error('none')))).then(d => { all[n] = d; }, () => { all[n] = false; }).then(() => { C.BM.draw(); V.draw(); C.drawView(); }); return null;
   };
   const noData = d => (d === null ? 'Loading the property data' : 'No property curves are held for this material.');
   const single = c => c.span[1] - c.span[0] < 1e-6, val = (c, t) => (single(c) ? c.v[0] : C.interp(c.T, c.v, Math.max(c.span[0], Math.min(c.span[1], t)))), inside = (c, t) => t >= c.span[0] - 0.5 && t <= c.span[1] + 0.5;
@@ -115,7 +115,7 @@
       const by = d.H - 44; if (d.X(0) - d.X(X0) > 30) d.textPx(d.X(X0 / 2), by, 'Gas', { c: 'soft' }); d.textPx(d.X(tw / 2), by, 'Liner ' + C.mmT(tw, 2), { f: 'liner' }); d.textPx(d.X(tw + h / 2), by, small ? 'Channel' : 'Channel ' + C.mmT(h, 2), { c: 'soft' });
       const y = D && D.curves.yield, at_ = t => (y && inside(y, t) ? fmt(val(y, t), 0) + ' ' + y.unit : 'no data'), ys = ['hot face ' + at_(a), 'channel side ' + at_(b)];
       d.textPx(d.W - 8, 14, 'At x = ' + C.mmT(x, 1), { a: 'end', c: 'soft', sz: 11 }); d.textPx(d.W / 2, d.H - 25, D === null ? 'Loading the property data' : (d.W < 380 ? 'Yield: ' : 'Yield strength: ') + ys.join(', '), { sz: 11 });
-      d.textPx(d.W / 2, d.H - 7, L == null ? 'No hot-wall limit is held for this liner' : a > L ? 'Hot face is ' + dT(a - L) + ' above the limit' : 'Hot face is ' + dT(L - a) + ' under the limit', { b: 1, c: L != null && a > L ? 'bad' : 'ink', f: 'lim' });
+      const j = judged(m), one = (small ? '1-D here: ' : 'Here, 1-D: ') + (a > L ? dT(a - L) + ' above' : dT(L - a) + ' under') + (small ? '' : ' the limit'), two = j ? '. Judged wall ' + T(j.T) + ', ' + dT(Math.abs(j.margin)) + (j.margin < 0 ? ' above' : ' under') : ''; d.textPx(d.W / 2, d.H - 7, L == null ? 'No hot-wall limit is held for this liner' : one + two, { b: 1, c: L != null && (a > L || j && j.margin < 0) ? 'bad' : 'ink', f: 'lim', sz: small ? 11 : null });
     } };
   const near3 = { id: 'near3', title: 'Hottest place', sub: () => '3-D, 1-D run', h: 340,
     cad: m => (m.L ? { look: [28, 18], at: [hot(m), 0, 0], span: 5.2 * m.rt, cut: 60, field: 'wall_t' } : need),
@@ -136,7 +136,7 @@
       d.path(xs.map((x, i) => [x, TK(v[i])]), { c: 'ink', w: 2.4 }); d.path(xs.map((x, i) => [x, TK(m.L.T_wc[i])]), { c: 'soft', w: 1.4 });
       d.key([['var(--ink)', 'Hot face'], ['var(--ink2)', 'Channel side']]);
       if (L != null) { d.path([[m.xmin, TK(L)], [m.xmax, TK(L)]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.text(m.xmin, TK(L + (y1 - y0) * 0.025), 'Limit ' + T(L), { c: 'bad', f: 'lim' }); }
-      const i = v.indexOf(Math.max(...v)), x = xs[i], right = d.X(x) > d.W / 2; d.note(x, TK(v[i]), right ? -30 : 30, 30, 'Hottest ' + T(v[i]), {}); if (L != null) d.textPx(d.W - 8, 16, v[i] > L ? 'Most over the limit: ' + dT(v[i] - L) : 'Least room: ' + dT(L - v[i]), { a: 'end', b: 1, c: v[i] > L ? 'bad' : 'ink' });
+      const i = v.indexOf(Math.max(...v)), x = xs[i], right = d.X(x) > d.W / 2; d.note(x, TK(v[i]), right ? -30 : 30, 30, 'Hottest ' + T(v[i]), {}); if (L != null) d.textPx(d.W - 8, 16, v[i] > L ? 'Most over the limit, 1-D: ' + dT(v[i] - L) : 'Least room, 1-D: ' + dT(L - v[i]), { a: 'end', b: 1, c: v[i] > L ? 'bad' : 'ink' }); const j = judged(m); if (L != null && j) d.textPx(d.W - 8, 30, 'Judged wall: ' + dT(Math.abs(j.margin)) + (j.margin < 0 ? ' over' : ' under'), { a: 'end', c: j.margin < 0 ? 'bad' : 'ink', sz: 11 });
     } };
 
   /* ================================================ 3.3 the picked materials by conduction ================================================ */
@@ -209,7 +209,7 @@
       two.forEach((r, i) => {
         const side = small ? 8 : 40, c = V.cell(d, m, x, { pad: [58, (two.length - 1 - i) * half + side, small ? 88 : 76, i * half + side], n: 1, gas: 0.6, liner: d.hatch(matCol(r.liner)), shell: d.hatch(matCol(r.liner), true) }); if (!c) return;
         const cx = i * half + half / 2, w = half - 6, head = lines(nm(r.liner), w).slice(0, 2); head.forEach((l, j) => d.textPx(cx, 16 + j * 15, l, { b: 1, f: 'liner' }));
-        d.textPx(cx, 16 + head.length * 15, i ? 'Most room under its limit' : two.length > 1 ? 'In use' : best ? 'In use, and the most room' : 'In use', { c: 'soft', sz: 11 });
+        d.textPx(cx, 16 + head.length * 15, i ? (r.wall_margin_K < 0 ? 'Least over its limit' : 'Most room under its limit') : two.length > 1 || !best ? 'In use' : r.wall_margin_K < 0 ? 'In use, and the least over' : 'In use, and the most room', { c: 'soft', sz: 11 });
         d.path(c.at(0, 0, 0) && c.arc(c.r, -c.half, c.half), { c: V.ramp(r.T_wg_max_K, rg[0], rg[1]), w: 6, same: true });
         const y = d.H - (small ? 72 : 60), l = [[r.wall_T_K != null ? (small ? 'Judged ' : 'Wall as judged ') + T(r.wall_T_K) : (small ? 'Gas face ' : 'Hot face up to ') + T(r.T_wg_max_K)], [(small ? 'Channel ' : 'Channel side up to ') + T(r.T_wc_max_K)], [r.wall_margin_K == null ? 'No limit held' : r.wall_margin_K < 0 ? dT(-r.wall_margin_K) + ' above the limit' : dT(r.wall_margin_K) + ' under the limit', r.wall_margin_K < 0 ? 'bad' : 'ink']];
         l.forEach((z, j) => d.textPx(cx, y + j * 16 + (small ? 0 : 4), z[0], { sz: small ? 11 : null, c: z[1] || 'ink', b: j === 2, f: j === 2 ? 'lim' : '' }));
@@ -260,4 +260,39 @@
   /* ticking a material on the property page, and the progress of the optimiser, redraw the views */
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.mpk) setTimeout(V.draw, 0); });
   let seen = ''; setInterval(() => { if (C.here && C.here() === '3.3/best') { const r = C.studyOf('3.3/best'), k = r ? r.id + r.status + ((r.result && r.result.items) || []).length : ''; if (k !== seen) { seen = k; V.draw(); } } }, 1000);
+
+  /* ================================================================ the picture of the engine (js/focus.js) ================================================================ */
+  const F = () => C.fx, HI_ = '#ffe27a';
+  /* the hot wall of the design: the 1-D hottest station, and the value that the limit is judged against (fix5.js) */
+  const peakX = m => (m.L ? hot(m) : m.xt), pt = (m, t, v, o) => Object.assign({ t, v, x: peakX(m), r: m.rAt(peakX(m)) }, o), liner = (m, t, v, o) => Object.assign({ t, v, x: m.xmin + 0.3 * (m.xt - m.xmin), r: m.rAt(m.xmin) }, o), exitP = (m, t, v, o) => Object.assign({ t, v, x: m.xmax, r: m.rAt(m.xmax) }, o);
+  const judged = m => (m === C.model && C.wallMargin ? C.wallMargin() : m.t2 && m.t2.summary && limit(m, m.cfg.liner) != null ? { T: C.wallT(m.t2), limit: limit(m, m.cfg.liner), margin: limit(m, m.cfg.liner) - C.wallT(m.t2) } : null);
+  const wallTags = m => {
+    const w = judged(m), one = m.L && Math.max(...m.L.T_wg);
+    if (!m.L) return [liner(m, 'Wall temperature', cool(m).coolant ? 'calculating' : 'no cooling jacket')];
+    return [w && pt(m, 'Judged wall', T(w.T), { bad: w.margin < 0, f: 'lim' }), pt(m, 'Hot wall, 1-D', T(one), { low: true }), w && pt(m, 'Limit', T(w.limit), { f: 'lim' }), w && pt(m, w.margin < 0 ? 'Over the limit' : 'Under the limit', dT(Math.abs(w.margin)), { low: true, bad: w.margin < 0, f: 'lim' })];
+  };
+  const mark = (d, m) => { F().wall(d, m, m.xmin, m.xmax, { w: 2 }); if (m.L) F().stn(d, m, hot(m), { dash: '' }); };
+  const page3 = (ids, tags, draw, field) => C.focus.add(ids, { tags, draw: draw || mark }, field);
+  const inUse = m => liner(m, 'Liner in use', m.cfg.liner ? nm(m.cfg.liner) : 'none', { f: 'liner', low: true });
+  const under = l => l.filter(Boolean).map(t => Object.assign(t, { low: true }));
+  page3('material', m => { const w = wallTags(m); return under([inUse(m)].concat(w.slice(0, 1), w.slice(2))); });
+  page3('3.1', m => { const w = wallTags(m); return [inUse(m)].concat(w.slice(0, 1), w.slice(2, 3), exitP(m, 'Held materials', String((A.materials || []).length), { low: true })); });
+  /* one material: its lines, and where the wall of this design is above its caution temperature */
+  const over = (d, m, T0) => { if (!m.L || T0 == null) return; const xs = m.L.x, on = xs.filter((x, i) => m.L.T_wg[i] > T0); let a = null; xs.forEach((x, i) => { const hotter = m.L.T_wg[i] > T0; if (hotter && a == null) a = x; if (a != null && (!hotter || i === xs.length - 1)) { F().wall(d, m, a, x, { c: '#ff9f43', w: 5 }); a = null; } }); return on.length; };
+  page3('3.1/*', m => {
+    const n = C.focus.id().slice(4), D = curves(n); if (!D) return [liner(m, 'Property data', D === null ? 'loading' : 'not held')];
+    const L = D.limits, cur = n === m.cfg.liner, lim = limit(m, n), w = cur && judged(m), one = m.L && Math.max(...m.L.T_wg), t = v => (v == null ? 'none held' : T(v));
+    return [liner(m, cur ? 'Liner in use' : 'Not in use', nm(n), { f: 'liner' }), pt(m, 'Hot-wall limit', t(lim), { f: 'lim' }), w ? pt(m, 'Judged wall', T(w.T), { bad: w.margin < 0, f: 'lim' }) : m.L && pt(m, cur ? 'Hot wall, 1-D' : 'Hot wall now, 1-D', T(one), { low: true }), L.T_wg_caution.value != null && liner(m, 'Caution above', T(L.T_wg_caution.value), { low: true }), exitP(m, 'Melting', t(L.melt.value), { low: true })];
+  }, (d, m) => { const n = C.focus.id().slice(4), D = curves(n); mark(d, m); if (D) over(d, m, D.limits.T_wg_caution.value); });
+  page3('3.2', m => under(wallTags(m)));
+  page3('3.3', m => wallTags(m).slice(0, 3).concat(inUse(m)));
+  const range = m => [pt(m, 'Hottest gas face', T(Math.max(...m.L.T_wg))), liner(m, 'Coldest liner face', T(Math.min(...m.L.T_wc)), { low: true })];
+  const coldest = (d, m) => { mark(d, m); if (m.L) F().stn(d, m, m.L.x[m.L.T_wc.indexOf(Math.min(...m.L.T_wc))], { c: '#8cc0ff', dash: '' }); };
+  page3('3.3/props', m => (m.L ? range(m) : wallTags(m)).concat(inUse(m), exitP(m, 'Compared', picked(m).length + ' materials')), coldest);
+  page3('3.3/tables', m => (m.L ? range(m) : wallTags(m)).concat(inUse(m)), coldest);
+  page3('3.3/design', m => {
+    const t = cmp(m, false), ok = t && t.d && !t.old ? rowsOf(t).filter(r => r.wall_margin_K != null).sort((a, b) => b.wall_margin_K - a.wall_margin_K) : null;
+    return wallTags(m).concat(ok && ok.length ? liner(m, ok[0].wall_margin_K < 0 ? 'Least over the limit' : 'Most room', nm(ok[0].liner) + ', ' + dT(Math.abs(ok[0].wall_margin_K)), { low: true }) : cool(m).coolant && F().wait(m, 'Comparison'));
+  });
+  page3('3.3/best', m => { const z = cool(m).coolant && panels(m)[0].z; return (z ? [pt(m, 'Liner at throat', C.mmT(z.tw, 2), { f: 'liner', x: m.xt, r: m.rt }), pt(m, 'Channels', String(Math.round(z.n)), { x: m.xt, r: m.rt, low: true })] : []).concat(wallTags(m).filter((q, i) => i === 0 || i === 2)); }, (d, m) => { mark(d, m); F().throat(d, m); });
 })(CAE);

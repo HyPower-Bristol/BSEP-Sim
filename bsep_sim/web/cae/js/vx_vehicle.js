@@ -196,7 +196,8 @@
     return { left, cg, cp: cg != null && isNum(p.margin) ? cg + p.margin * 2 * S.R : null };
   };
   const EV = n => n.charAt(0).toUpperCase() + n.slice(1);
-  const play = { range: m => { const f = flown(m, ''); return f.d ? [0, timeEnd(f.d)] : null; }, get: () => now, set: v => { now = v; }, s: 12 };
+  const play = { range: m => { const f = flown(m, ''); return f.d ? [0, timeEnd(f.d)] : null; }, get: () => now, set: v => { now = v; if (C.vehPaint) C.vehPaint(); }, s: 12 };
+  C.vehNow = () => now;
   const path = {
     id: 'vehpath', title: 'The flight', sub: () => 'height and distance at one scale, descent dashed', h: 500, noScale: true, play,
     draw(d, m) {
@@ -218,7 +219,7 @@
       d.path([P(13, 0), P(5, 4), P(-7, 4), P(-11, 8), P(-11, -8), P(-7, -4), P(5, -4)], { fill: '#10151d', c: 'none' });
       const y = -50 / d.s, X = tt => x0 + span * (0.02 + 0.96 * tt / T); d.path([[X(0), y], [X(T), y]], { c: 'line', w: 4, same: true }); d.path([[X(0), y], [X(t), y]], { c: 'mod', w: 4, same: true });
       d.textPx(d.X(x0 + span / 2), d.H - 5, 't ' + fmt(t, 1) + ' s, ' + metres(p.alt) + ' high' + (p.down ? ', falling at ' + fmt(p.rate, 0) + ' m/s' : p.mach != null ? ', Mach ' + fmt(p.mach, 2) : ''), {});
-      d.drag(X(t), y, { axis: 'x', on: v => { now = clamp(((v - x0) / span - 0.02) / 0.96, 0, 1) * T; V.draw(); } });
+      d.drag(X(t), y, { axis: 'x', on: v => { now = clamp(((v - x0) / span - 0.02) / 0.96, 0, 1) * T; if (C.vehPaint) C.vehPaint(); V.draw(); } });
     }
   };
   const forces = {
@@ -418,9 +419,50 @@
   V.add('10.5', [best, flownEngines('operating.of', 'O/F', 'of'), flownEngines('chamber.eps', 'area ratio', 'eps'), flownEngines('operating.pc', 'chamber pressure', 'pc')]);
   V.add('10.6', [landing, reach]);
 
+  /* ================================================================ the numbers on the picture of the vehicle ================================================================ */
+  /* at: a point that the picture of js/st_vehicle.js names. A tag whose point the picture on the screen does not have stands in the strip alone */
+  const T = (t, v, at, o) => Object.assign({ t, v, at }, o), busy = id => (A.tk[id] || {}).busy;
+  const failed = (d, re) => (d.checks || []).some(c => c.status === 'fail' && re.test(c.name));
+  const page = (id, tags) => C.focus.add(id, { tags: m => (!A.fl || !A.fl.cfg || !A.fl.cfg.body ? [T('Vehicle', A.fl ? 'no body' : 'calculating', 'body')] : tags(m, A.fl.cfg, A.vehicleOn ? flown(m, '').d : null, A.fl.cfg.body)) });
+  const dims = (c, d, b) => { const S = shape(d); return [T('Length', len(S.L / 1000), 'len', { low: true, f: 'fl:body.body_length' }), T('Body diameter', mm(2000 * b.radius, 1), 'dia', { f: 'fl:body.radius' }), T('Dry mass', kg(dryCg(S).m, 2), 'cg', { low: true, f: 'fl:dry.0.mass' })]; };
+  page('vehicle', (m, c, d, b) => dims(c, d, b).concat(d ? [T('Lift-off mass', kg(d.summary.liftoff_mass), 'body'), T('Apogee', metres(d.summary.apogee_m), 'nose')] : []));
+  page('10.1', (m, c, d, b) => { const l = dims(c, d, b), fin = [].concat(c.fins || [])[0]; return [l[0], l[1], T('Nose length', len(b.nose_length), 'nose', { f: 'fl:body.nose_length' }), fin && T('Fin span', mm(1000 * fin.semispan, 1), 'fin', { f: 'fl:fins.semispan' }), l[2]]; });
+  page('10.2', (m, c, d) => {
+    if (busy('flight')) return [T('Flight', 'calculating', 'body')];
+    if (!d) return [T('Rail length', len(c.launch.rail_length), 'nose', { f: 'fl:launch.rail_length' }), T('Elevation', fmt(c.launch.elevation_deg, 1) + '°', 'nose', { f: 'fl:launch.elevation_deg' }), T('Parachutes', String((c.recovery || []).length || 'none'), 'body'), T('Flight', 'not flown yet', 'eng', { low: true })];
+    const s = d.summary, p = moment(d, clamp(now, 0, timeEnd(d)));
+    return [T('Apogee', metres(s.apogee_m), 'apogee'), T('Time', fmt(p.t, 1) + ' s', 'now'), T('Height', metres(p.alt), 'now'), p.mach != null ? T('Mach number', fmt(p.mach, 2), 'now') : T('Falling at', fmt(p.rate, 0) + ' m/s', 'now'),
+      s.rail_exit_speed != null && T('Speed off rail', fmt(s.rail_exit_speed, 1) + ' m/s', 'rail', { bad: failed(d, /rail/), f: 'fl:checks.min_rail_exit_speed' }), s.landing_speed != null && T('Landing speed', fmt(s.landing_speed, 1) + ' m/s', 'land', { bad: failed(d, /^Landing speed/), f: 'fl:checks.max_landing_speed' })];
+  });
+  page('10.3', (m, c, d) => {
+    const S = shape(d), E = engineIn(m, S), tk = S.tanks.filter(t => !t.i), at = t => t.k;
+    return tk.map(t => T(t.name + ' tank', len(t.L / 1000), at(t), { f: 'fl:' + t.n + '.length' })).concat([T('Engine length', mm(E.L), 'eng'), A.flEng.mode === 'table' && !c.engine.history && T('Table thrust', F(c.engine.thrust_sl), 'eng', { f: 'fl:engine.thrust_sl' })],
+      tk.map(t => t.load != null && T(t.name + ' loaded', kg(t.load, 2), at(t), { low: true })), busy('flight') ? [T('Flight', 'calculating', 'body', { low: true })] : []);
+  });
+  page('10.4', (m, c, d, b) => {
+    const S = shape(d), lo = lift(S, d), dry = dryCg(S);
+    if (busy('flight')) return [T('Limits', 'calculating', 'body')];
+    if (!d) return [T('Centre of gravity, dry', len(dry.x / 1000), 'cg', { f: 'fl:dry.0.x_cg' }), T('Centre of pressure', 'after a flight', 'body'), T('Limits', 'not checked yet', 'nose')];
+    const s = d.summary;
+    return [T('Static margin', fmt(s.static_margin_0, 2) + ' cal', 'cp', { bad: failed(d, /static margin/i) }), lo && T('Centre of gravity', len(lo.cg), 'cg'), lo && T('Centre of pressure', len(lo.cp), 'cp', { low: true }), s.rail_exit_speed != null && T('Speed off rail', fmt(s.rail_exit_speed, 1) + ' m/s', 'nose', { bad: failed(d, /rail/), f: 'fl:checks.min_rail_exit_speed' })];
+  });
+  page('10.5', (m, c, d) => {
+    if (busy('flight_apogee')) return [T('Best engine', 'calculating', 'eng')];
+    const r = search(m).d, own = r && r.now && !r.now.error ? r.now : null;
+    if (!r) return [d && T('Apogee flown', metres(d.summary.apogee_m), 'nose'), T('Best engine', 'not searched', 'eng')];
+    return [T('Best apogee', metres(r.best.apogee_m), 'nose'), own && T('This design', metres(own.apogee_m), 'nose'), own && T('Gain', metres(r.best.apogee_m - own.apogee_m), 'body')].concat(r.variables.map(v => T({ 'operating.of': 'Best O/F', 'operating.pc': 'Best chamber pressure', 'chamber.eps': 'Best area ratio' }[v.path] || v.label, sig(v.best, 3) + (v.unit ? ' ' + v.unit : ''), 'eng', { low: true })));
+  });
+  page('10.6', (m, c, d) => {
+    if (busy('flight_spread')) return [T('Landing spread', 'calculating', 'body')];
+    const r = spread(m).d, max = (c.checks || {}).max_landing_distance;
+    if (!r) return [d && d.summary.landing_distance_m != null && T('Landing distance', metres(d.summary.landing_distance_m), 'body', { bad: failed(d, /^Landing distance/) }), d && d.summary.landing_speed != null && T('Landing speed', fmt(d.summary.landing_speed, 1) + ' m/s', 'nose', { bad: failed(d, /^Landing speed/) }), T('Landing spread', 'not flown yet', 'eng', { low: true })];
+    const l = r.east.map((x, i) => Math.hypot(x, r.north[i])).sort((a, b) => a - b), e = r.ellipse;
+    return [l.length && T('95 % land within', metres(l[Math.ceil(0.95 * l.length) - 1]), 'ring'), T('Ellipse centre out', metres(Math.hypot(e.east, e.north)), 'centre'), T('Two sigma ellipse', fmt(2 * e.a, 0) + ' by ' + fmt(2 * e.b, 0) + ' m', 'edge'), isNum(max) && T('Inside the limit', fmt(100 * l.filter(v => v <= max).length / l.length, 0) + ' %', 'ring', { bad: l[l.length - 1] > max, f: 'fl:checks.max_landing_distance' }), T('Flights', String(r.ok), 'pad')];
+  });
+
   /* a label of a vehicle input goes to its box: 'fl:body.radius' is the box data-fl="body.radius" */
   document.addEventListener('click', e => {
-    const f = e.target.closest && e.target.closest('#vx [data-f]'), k = f && /^(fl|fe|fs|fo):(.+)$/.exec(f.dataset.f); if (!k) return;
+    const f = e.target.closest && e.target.closest('#vx [data-f],#vp [data-f]'), k = f && /^(fl|fe|fs|fo):(.+)$/.exec(f.dataset.f); if (!k) return;
     const i = document.querySelector('[data-' + k[1] + '="' + CSS.escape(k[2]) + '"]'); if (i) { i.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); i.focus({ preventScroll: true }); if (i.select) i.select(); }
   });
 })(CAE);

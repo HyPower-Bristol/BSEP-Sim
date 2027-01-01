@@ -29,13 +29,12 @@
   };
   const geoSweep = (m, id, axes) => task(m, id, 'sweep', { axes, geometry: true }, 'Sizes at other points');
   const ofRows = m => { const l = ofSpan(m, 25); return typeof l === 'string' ? l : geoSweep(m, 'vx-of', { of: l }); };
-  /* low, the open design and high of one input, each with its sizes */
-  const points = (m, x) => {
+  /* low, the open design and high chamber pressure, each with its sizes */
+  const points = m => {
     const o = m.cfg.operating; let lo, hi;
-    if (x === 'of') { const l = ofSpan(m, 2); if (typeof l === 'string') return l; [lo, hi] = l; }
-    else { const d = task(m, 'cb-sw-pc', 'sweep', { name: 'pc' }, 'Sweep'); if (typeof d === 'string') return d; const v = d.rows.map(r => r.pc_bar); lo = Math.min(...v); hi = Math.max(...v); }
-    const now = x === 'of' ? o.of : o.pc / 1e5, l = [...new Set([lo, now, hi].map(v => +v.toFixed(3)))].sort((a, b) => a - b), d = geoSweep(m, 'vx-p' + x, { [x]: l });
-    return typeof d === 'string' ? d : d.rows.map(r => ({ r, mine: Math.abs((x === 'of' ? r.of : r.pc_bar) - now) < 2e-3, name: x === 'of' ? 'O/F ' + fmt(r.of, 2) : bar(r.pc_bar * 1e5, 0) }));
+    { const d = task(m, 'cb-sw-pc', 'sweep', { name: 'pc' }, 'Sweep'); if (typeof d === 'string') return d; const v = d.rows.map(r => r.pc_bar); lo = Math.min(...v); hi = Math.max(...v); }
+    const now = o.pc / 1e5, l = [...new Set([lo, now, hi].map(v => +v.toFixed(3)))].sort((a, b) => a - b), d = geoSweep(m, 'vx-ppc', { pc: l });
+    return typeof d === 'string' ? d : d.rows.map(r => ({ r, mine: Math.abs(r.pc_bar - now) < 2e-3, name: bar(r.pc_bar * 1e5, 0) }));
   };
 
   /* ---------------- drawing helpers ---------------- */
@@ -179,23 +178,24 @@
     return d.rows.filter(r => !r.error).map(r => { const At = p.thrust * r.cstar_m_s / (p.pc * G0 * r.isp_amb_s), dt = 2 * Math.sqrt(At / Math.PI) * 1e3, md = p.thrust / (G0 * r.isp_amb_s * eta); return { r, dt, de: dt * Math.sqrt(m.cfg.chamber.eps), md, vol: r.bulk_density && burn ? md * burn / r.bulk_density * 1000 : null, mine: r.pair === pairOf(m) }; });
   };
   const grid = (d, n) => { const cols = d.W > 700 ? n : d.W > 420 ? 4 : 3, rows = Math.ceil(n / cols); return { cols, rows, w: d.W / cols, h: d.H / rows, at: i => [(i % cols + 0.5) * d.W / cols, Math.floor(i / cols) * d.H / rows] }; };
-  const pairThroat = {
-    id: 'pair-t', noScale: true, title: 'Throat and exit each pair needs', wide: true, h: 340, sub: m => 'seen from the exit, one scale, ' + C.forceT(m.t1.perf.thrust, 0) + ' at ' + bar(m.t1.perf.pc, 0) + ', each pair at its best O/F, 1-D ideal',
-    draw(d, m) {
-      const l = pairSizes(m); if (typeof l === 'string') return l; px(d); const g = grid(d, l.length), dmax = Math.max(...each(m).flatMap(x => { const z = pairSizes(x); return typeof z === 'string' ? [] : z.map(q => q.de); })), k = Math.min(g.w - 14, g.h - 66) / dmax;
-      l.forEach((q, i) => { const [cx, top] = g.at(i), cy = top + 22 + dmax * k / 2, c = (r, o) => d.circle(X(d, cx), Y(d, cy), r * k / d.s, o);
-        c(q.de / 2, { c: q.mine ? 'mod' : 'soft', w: q.mine ? 2.2 : 1.2, fill: q.mine ? '#fbe6d2' : '#eef0f4', same: false }); c(q.dt / 2, { c: 'ink', w: 1.4, fill: '#8b93a3', same: false });
-        txt(d, cx, top + 15, pairName(q.r.pair), { b: q.mine, f: 'fuel ox', c: q.mine ? 'mod' : 'ink' });
-        txt(d, cx, cy + dmax * k / 2 + 17, 'throat ' + dia(q.dt), { f: 'dt' }); txt(d, cx, cy + dmax * k / 2 + 33, 'exit ' + dia(q.de), { c: 'soft', f: 'eps' }); });
-    }
+  /* the tank of each pair split into oxidiser and fuel, one volume scale */
+  const pairTanks = m => {
+    const l = pairSizes(m); if (typeof l === 'string') return l; const ox = props(m, 'ox'), fu = props(m, 'fuel'); if (typeof ox === 'string') return ox; if (typeof fu === 'string') return fu;
+    const burn = burnOf(m), rho = (t, n) => { const r = t.rows.find(q => q.name === n); return r && r.rho; };
+    return l.map(q => { const [o, f] = q.r.pair.split('/'), ro = rho(ox, o), rf = rho(fu, f), k = burn && ro && rf ? q.md * burn * 1000 / (1 + q.r.of) : 0; return Object.assign({ vox: k * q.r.of / ro, vf: k / rf, ok: !!k }, q); });
   };
   const pairTank = {
-    id: 'pair-v', noScale: true, title: 'Tank volume for the burn', wide: true, h: 260, sub: m => 'both propellants together, heights to one scale' + (burnOf(m) ? ', ' + fmt(burnOf(m), 1) + ' s burn' : ''),
+    id: 'pair-v', noScale: true, title: 'Tank volume of each pair', wide: true, get h() { return typeof innerWidth === 'number' && innerWidth < 700 ? 640 : 340; },
+    sub: m => 'oxidiser (blue) on fuel (orange) at one scale, ' + C.forceT(m.t1.perf.thrust, 0) + ' at ' + bar(m.t1.perf.pc, 0) + (burnOf(m) ? ' for ' + fmt(burnOf(m), 1) + ' s' : '') + ', each at its best O/F, 1-D ideal',
     draw(d, m) {
-      const l = pairSizes(m); if (typeof l === 'string') return l; if (!burnOf(m)) return 'No burn time is set for this design.'; px(d); const g = grid(d, l.length), vmax = Math.max(...each(m).flatMap(x => { const z = pairSizes(x); return typeof z === 'string' ? [] : z.map(q => q.vol || 0); }));
-      l.forEach((q, i) => { const [cx, top] = g.at(i), h = g.h - 70, w = Math.min(54, g.w - 40), bot = top + g.h - 42;
-        if (q.vol) can(d, cx - w / 2, bot, w, Math.max(6, q.vol / vmax * h), q.mine ? '#e8a565' : '#c8cfda', 'fuel ox');
-        txt(d, cx, top + g.h - 20, pairName(q.r.pair), { b: q.mine, c: q.mine ? 'mod' : 'ink' }); txt(d, cx, top + g.h - 4, q.vol ? fmt(q.vol, 1) + ' L, ' + flow(q.md) : 'no density held', { c: 'soft', f: 'md' }); });
+      const l = pairTanks(m); if (typeof l === 'string') return l; if (!burnOf(m)) return 'No burn time is set for this design.'; px(d); const narrow = d.W < 560, g = grid(d, l.length), vmax = Math.max(...each(m).flatMap(x => { const z = pairTanks(x); return typeof z === 'string' ? [] : z.map(q => q.vox + q.vf); }), 1e-9);
+      l.forEach((q, i) => { const [cx, top] = g.at(i), H = g.h - 114, w = Math.min(56, g.w - 40), bot = top + g.h - 74, hf = q.vf / vmax * H, ho = q.vox / vmax * H;
+        if (q.ok) { can(d, cx - w / 2, bot, w, hf, q.mine ? FU : FU + '80', 'fuel'); can(d, cx - w / 2, bot - hf, w, ho, q.mine ? OX : OX + '80', 'ox');
+          if (hf > 14) txt(d, cx, bot - hf / 2 + 5, fmt(q.vf, 1) + ' L', { b: 1, f: 'fuel' }); if (ho > 14) txt(d, cx, bot - hf - ho / 2 + 5, fmt(q.vox, 1) + ' L', { b: 1, f: 'ox' }); }
+        else txt(d, cx, bot - 20, 'no density', { c: 'soft' });
+        txt(d, cx, bot + 24, pairName(q.r.pair), { b: q.mine, c: q.mine ? 'mod' : 'ink' });
+        txt(d, cx, bot + 41, q.ok ? fmt(q.vox + q.vf, 1) + ' L in all' : '', { b: q.mine });
+        txt(d, cx, bot + 57, (narrow ? '' : 'flow ') + flow(q.md), { c: 'soft', f: 'md' }); txt(d, cx, bot + 72, 'throat ' + dia(q.dt), { c: 'soft', f: 'dt' }); });
     }
   };
 
@@ -233,7 +233,7 @@
   /* ---------------- 1.3 the gas along the engine ---------------- */
   const PANELS = [['Gas temperature', 'gas_t', m => x => KIND.T.to(m.tgas(x)), () => ku('T'), 0], ['Gas pressure', 'pc', m => x => KIND.P.to(m.pwall(x) * 1e5), () => ku('P') + '(abs)', 1], ['Mach number', 'mach', m => x => m.mach(x), () => '', 2]];
   const gasAlong = {
-    id: 'gas-x', noScale: true, title: 'Gas along the engine', wide: true, x: true, h: 640, sub: () => '1-D isentropic with the chamber gamma, engine drawn to scale above', box: m => [m.xmin, 0, m.xmax, outer(m, m.xmin)],
+    id: 'gas-x', noScale: true, title: 'Gas along the engine', wide: true, x: true, h: 640, sub: () => '1-D isentropic with the chamber gamma, so the exit temperature differs from the equilibrium one on Composition', box: m => [m.xmin, 0, m.xmax, outer(m, m.xmin)],
     draw(d, m) {
       const L = 52, Rp = 20, sc = (d.W - L - Rp) / (Math.max(...each(m).map(g => g.xmax)) - Math.min(...each(m).map(g => g.xmin)) + 16), R = Math.max(...each(m).map(g => outer(g, g.xmin))), eng = Math.min(260, 2 * R * sc), top = 8, mid = top + eng / 2;
       px(d, m.xmin - 16, m.xmax, L, Rp); const k = Math.min(d.s, eng / 2 / R), y = r => Y(d, mid - r * k), prof = V.wall(m, m.xmin, m.xmax);
@@ -251,16 +251,15 @@
       xaxis(d, d.H - 40, nice(m.xmin, m.xmax, narrow ? 4 : 9), v => String(+KIND.Lmm.to(v / 1e3).toPrecision(4)), 'x from the throat, ' + ku('Lmm'));
     }
   };
+  const cur = m => clamp(A.cursor == null ? m.xt : A.cursor, m.xmin, m.xmax);
   const gasAt = {
-    id: 'gas-at', title: 'Gas at the station', at: true, wide: true, h: 210, noScale: true, sub: m => (A.cursor == null ? 'throat, move over a chart for another station' : 'x = ' + C.mmT(clamp(A.cursor, m.xmin, m.xmax), 1)) + ', 1-D',
-    box: m => { const x = A.cursor == null ? m.xt : clamp(A.cursor, m.xmin, m.xmax); return [x - 1, -m.rAt(x), x + 1, m.rAt(x)]; },
+    id: 'gas-at', title: 'Gas at the key stations', at: true, wide: true, h: 190, noScale: true, sub: () => '1-D. The last column follows the pointer on the charts',
+    box: m => { const x = cur(m); return [x - 1, -m.rAt(x), x + 1, m.rAt(x)]; },
     draw(d, m) {
-      px(d); const x = A.cursor == null ? m.xt : clamp(A.cursor, m.xmin, m.xmax), r = m.rAt(x), rmax = Math.max(...each(m).map(g => Math.max(g.rAt(g.xmin), g.rAt(g.xmax)))), narrow = d.W < 620, R = Math.min(d.H / 2 - (narrow ? 62 : 24), narrow ? d.W / 4 : 90), k = R / rmax, cx = narrow ? d.W / 2 : R + 60, cy = narrow ? R + 10 : d.H / 2 - 10, col = V.ramp(m.tgas(x), m.ranges.gas_t[0], m.ranges.gas_t[1]);
-      d.circle(X(d, cx), Y(d, cy), r * k / d.s, { fill: col, c: 'ink', w: 2, same: false });
-      line(d, [[cx - r * k, cy], [cx + r * k, cy]], { c: 'ink', w: 1 }); line(d, head(cx + r * k, cy, 0, 8), { fill: 'var(--ink)', c: 'none' }); line(d, head(cx - r * k, cy, Math.PI, 8), { fill: 'var(--ink)', c: 'none' });
-      txt(d, cx, cy + r * k + 22, 'gas section ' + dia(2 * r), { f: 'dt contr eps' });
-      const rows = [['Temperature', C.T(m.tgas(x)), 'gas_t'], ['Pressure', bar(m.pwall(x) * 1e5), 'pc'], ['Mach number', fmt(m.mach(x), 2), 'mach'], [narrow ? 'Area / throat' : 'Area over throat area', fmt(Math.pow(r / m.rt, 2), 2), 'eps']];
-      rows.forEach(([n, v, f], i) => { const tx = narrow ? 12 + (i % 2) * d.W / 2 : 2 * R + 160 + i * (d.W - 2 * R - 170) / 4, y = narrow ? d.H - 72 + Math.floor(i / 2) * 42 : d.H / 2 - 16; txt(d, tx, y, n, { a: 'start', c: 'soft' }); txt(d, tx, y + 22, v, { a: 'start', b: 1, sz: 15, f }); });
+      px(d); const narrow = d.W < 560, x = cur(m), cols = [['Injector face', m.xmin], ['Throat', m.xt], ['Exit', m.xmax], ['x = ' + C.mmT(x, 1), x]], x0 = narrow ? 8 : 24, first = narrow ? 82 : 190, w = (d.W - x0 - first) / 4;
+      const rows = [['Diameter', q => 'Ø' + (narrow ? C.mmT(2 * m.rAt(q), 1).replace(/ \S+$/, '') : C.mmT(2 * m.rAt(q), 1)), 'dt contr eps'], [narrow ? 'A / At' : 'Area / throat area', q => fmt(Math.pow(m.rAt(q) / m.rt, 2), 2), 'eps'], ['Temperature', q => C.T(m.tgas(q)), 'gas_t'], ['Pressure', q => (narrow ? C.barT(m.pwall(q), m.pwall(q) < 2 ? 2 : 1) : bar(m.pwall(q) * 1e5)), 'pc'], ['Mach number', q => fmt(m.mach(q), 2), 'mach']];
+      cols.forEach(([n], i) => txt(d, x0 + first + w * (i + 1) - 8, 18, n, { a: 'end', b: 1, sz: narrow ? 11 : null, c: i === 3 ? 'mod' : 'ink' }));
+      rows.forEach(([n, get, f], j) => { const y = 46 + j * 30; line(d, [[x0, y - 19], [d.W - 8, y - 19]], { c: 'line', w: 1, same: true }); txt(d, x0, y, n, { a: 'start', c: 'soft', sz: narrow ? 11 : null }); cols.forEach(([, q], i) => txt(d, x0 + first + w * (i + 1) - 8, y, get(q), { a: 'end', sz: narrow ? 11 : null, f })); });
     }
   };
 
@@ -300,13 +299,33 @@
     }
   };
 
+  /* what O/F changes, at four mixtures: temperature, Isp, tank split and throat, each on its own scale from zero */
+  const ofShow = {
+    id: 'of-show', noScale: true, title: 'What changes with O/F', wide: true, get h() { return typeof innerWidth === 'number' && innerWidth < 700 ? 620 : 320; }, sub: m => bar(m.t1.perf.pc, 0) + ', thrust held at ' + C.forceT(m.t1.perf.thrust, 0),
+    draw(d, m) {
+      const dat = ofRows(m); if (typeof dat === 'string') return dat; const rows = dat.rows, p = m.t1.perf, best = rows.reduce((a, b) => (b.isp_amb_eff > a.isp_amb_eff ? b : a)), near = rows.reduce((a, b) => (Math.abs(b.of - p.of) < Math.abs(a.of - p.of) ? b : a));
+      const ox = propRow(m, 'ox'), fu = propRow(m, 'fuel'), burn = burnOf(m), tank = !!(burn && ox && ox.rho && fu && fu.rho);
+      const g = geoSweep(m, 'vx-pof', { of: [p.of] }); if (typeof g === 'string') return g;
+      const mine = Object.assign({}, near, g.rows[0], { of: p.of, mine: true }), l = [rows[0], mine, best, rows[rows.length - 1]].sort((a, b) => a.of - b.of);
+      const split = r => (tank ? [r.mdot_ox * burn / ox.rho * 1000, r.mdot_fuel * burn / fu.rho * 1000] : [r.mdot_ox, r.mdot_fuel]);
+      const P = [['Chamber temperature, ' + ku('T'), r => [KIND.T.to(r.tc_K)], 0, 'of'], ['Isp at sea level, s', r => [r.isp_amb_eff], 1, 'of'], [tank ? 'Tank volume, L' : 'Mass flow, ' + ku('M'), r => (tank ? split(r) : split(r).map(v => KIND.M.to(v))), tank ? 1 : 3, 'of md'], ['Throat diameter, ' + ku('Lmm'), r => [KIND.Lmm.to(r.d_t_mm / 1e3)], 1, 'dt']];
+      px(d); const narrow = d.W < 700, cols = narrow ? 2 : 4, cw = d.W / cols, ch = d.H / (narrow ? 2 : 1);
+      P.forEach(([name, get, dp, f], k) => { const x = (k % cols) * cw, y = Math.floor(k / cols) * ch, base = y + ch - 40, top = y + 50, vmax = Math.max(...l.map(r => get(r).reduce((a, b) => a + b, 0))), sc = (base - top) / vmax, bw = Math.min(44, (cw - 20) / 4 - 8), step = (cw - 16) / 4;
+        txt(d, x + cw / 2, y + 16, name, { b: 1 }); if (k === 2) txt(d, x + cw / 2, y + 32, 'oxidiser blue, fuel orange', { c: 'soft', sz: 11 });
+        l.forEach((r, i) => { const cx = x + 8 + step * (i + 0.5), v = get(r), tot = v.reduce((a, b) => a + b, 0); let yb = base;
+          v.forEach((q, j) => { const hh = q * sc, col = v.length > 1 ? (j ? FU : OX) : r.mine ? '#e8a565' : '#aab4c6'; box(d, cx - bw / 2, yb - hh, bw, hh, { fill: col, c: r.mine ? 'ink' : 'none', w: 2, f, same: false }); yb -= hh; });
+          txt(d, cx, yb - 6, fmt(tot, dp), { b: r.mine, sz: 11, f }); txt(d, cx, base + 16, fmt(r.of, 2), { b: r.mine, sz: 11, f: 'of' }); });
+        line(d, [[x + 8, base], [x + cw - 8, base]], { c: 'line', w: 1, same: true }); txt(d, x + cw / 2, base + 32, 'O/F, design ' + fmt(p.of, 2) + ', best Isp ' + fmt(best.of, 2), { c: 'soft', sz: 11 }); });
+    }
+  };
+
   /* ---------------- 1.3 composition ---------------- */
   const SP = { CO: '#7b6fd0', H2: '#4aa8d8', H2O: '#2f7f6f', CO2: '#c9702b', H: '#d5b23c', OH: '#c8537a', O2: '#3b7dd8', CH4: '#7a8a3a', O: '#a0522d', NO: '#8a5fb0', N2: '#8d99ab' }, spc = n => SP[n] || '#9aa2b1';
   const white = (d, x, y, t, sz) => d.raw('<text x="' + x + '" y="' + y + '" text-anchor="middle" font-weight="600" style="fill:#fff;stroke:none;font-size:' + sz + 'px">' + t + '</text>');      /* without the halo of the views */
   const STN = [['chamber', 'Chamber'], ['throat', 'Throat'], ['exit', 'Exit']], sub_ = n => n.replace(/(\d+)/g, '<tspan baseline-shift="sub" style="font-size:9px">$1</tspan>');
   const shares = g => { const l = Object.entries(g.species).filter(([, v]) => Math.max(...v) >= 0.01).sort((a, b) => b[1][0] - a[1][0]); return l; };
   const mixAlong = {
-    id: 'mix-x', noScale: true, title: 'Composition at three stations', wide: true, x: true, h: 360, sub: () => 'mole fractions, CEA equilibrium. Nothing is known between the stations', box: m => [m.xmin, 0, m.xmax, outer(m, m.xmin)],
+    id: 'mix-x', noScale: true, title: 'Composition at three stations', wide: true, x: true, h: 360, sub: () => 'mole fractions, CEA equilibrium, known at these stations only. Freezing is on ' + C.STATE.num('2.8'), box: m => [m.xmin, 0, m.xmax, outer(m, m.xmin)],
     draw(d, m) {
       const g = products(m); if (typeof g === 'string') return g; const sp = shares(g), narrow = d.W < 560, R = Math.max(...each(m).map(q => outer(q, q.xmin))), L = 12, Rp = 12;
       px(d, m.xmin - 16, m.xmax, L, Rp); const eng = Math.min(110, 2 * R * d.s), top = 6, mid = top + eng / 2, k = Math.min(d.s, eng / 2 / R), y = r => Y(d, mid - r * k), prof = V.wall(m, m.xmin, m.xmax);
@@ -349,8 +368,8 @@
   const rowsView = (x, id, title) => ({
     id, title, wide: true, h: 450, noScale: true, sub: m => 'outlines of the gas side at one scale, area ratio ' + fmt(m.cfg.chamber.eps, 1) + ' and thrust held',
     draw(d, m) {
-      if (contourFile(m)) return 'The contour is from a file, so other sizes are not drawn.'; const l = points(m, x); if (typeof l === 'string') return l; px(d);
-      const S = each(m).flatMap(g => { const z = points(g, x); return typeof z === 'string' ? [] : z.map(q => shape(g, q.r)); }), left = Math.max(...S.map(q => -q.x0)), right = Math.max(...S.map(q => q.x1)), R = Math.max(...S.map(q => q.r)), narrow = d.W < 620, tw = narrow ? 0 : 250, rh = (d.H - 8) / l.length, head_ = narrow ? 36 : 8;
+      if (contourFile(m)) return 'The contour is from a file, so other sizes are not drawn.'; const l = points(m); if (typeof l === 'string') return l; px(d);
+      const S = each(m).flatMap(g => { const z = points(g); return typeof z === 'string' ? [] : z.map(q => shape(g, q.r)); }), left = Math.max(...S.map(q => -q.x0)), right = Math.max(...S.map(q => q.x1)), R = Math.max(...S.map(q => q.r)), narrow = d.W < 620, tw = narrow ? 0 : 250, rh = (d.H - 8) / l.length, head_ = narrow ? 36 : 8;
       const k = Math.min((d.W - tw - 30) / (left + right), (rh - head_ - 6) / (2 * R)), ox = 16 + left * k, mine = l.find(q => q.mine) || l[0], ghost = shape(m, mine.r);
       line(d, [[ox, 4], [ox, d.H - 4]], { c: 'line', w: 1, dash: '3 4', same: true });
       l.forEach((q, i) => { const s = shape(m, q.r), oy = 6 + i * rh + head_ + (rh - head_) / 2;
@@ -413,21 +432,77 @@
   };
 
   /* ---------------- the pages ---------------- */
-  const rowsOf = rowsView('of', 'of-out', 'The engine over O/F'), rowsPc = rowsView('pc', 'pc-out', 'The engine over chamber pressure');
+  const rowsPc = rowsView('pc', 'pc-out', 'The engine over chamber pressure');
   V.add('1.1', [flows, pathView(['fuel', 'ox'])]);
   V.add('1.1/fuel', [range('fuel'), pathView(['fuel'])]);
   V.add('1.1/ox', [range('ox'), pathView(['ox'])]);
-  V.add('1.1/pairs', [pairThroat, pairTank]);
+  V.add('1.1/pairs', [pairTank]);
   V.add('1.2', [opFlow, opCircles]);
   V.add('1.3', [gasAlong, mixBars, ofFlows]);
   V.add('1.3/x', [gasAlong, gasAt]);
   V.add('1.3/of', [ofCurves, Object.assign({}, ofFlows, { wide: true })]);
   V.add('1.3/mix', [mixAlong, Object.assign({}, mixBars, { wide: true })]);
-  V.add('1.4', [rowsPc, rowsOf]);
+  V.add('1.4', [rowsPc, ofShow]);
   V.add('1.5', [corners, winMap]);
   /* the lines under Sweeps come and go (DYN): their views are made from what each one varies */
   const sweepOf = id => { let L = null; try { L = JSON.parse(localStorage.getItem('bsepCaeSweeps') || 'null'); } catch (e) { L = null; } const x = (Array.isArray(L) ? L : []).find(q => q.id === id); return x ? x.x : id.split('/')[1]; };
-  const lineViews = x => (x === 'of' ? [rowsOf, ringView(m => points(m, 'of'), 'of-ring', 'Throat and exit', 'of')] : x === 'pc' ? [rowsPc, ringView(m => points(m, 'pc'), 'pc-ring', 'Throat and exit', 'pc')]
-    : x === 'eps' ? [ringView(epsPts, 'eps-ring', 'Throat and exit over the area ratio', 'eps')] : [ringView(fourPc, 'p4-ring', 'Throat and exit at four pressures', 'pc'), rowsOf]);
+  const lineViews = x => (x === 'of' ? [ofShow] : x === 'pc' ? [rowsPc, ringView(points, 'pc-ring', 'Throat and exit', 'pc')]
+    : x === 'eps' ? [ringView(epsPts, 'eps-ring', 'Throat and exit over the area ratio', 'eps')] : [ringView(fourPc, 'p4-ring', 'Throat and exit at four pressures', 'pc'), ofShow]);
   V.add('1.4/*', id => lineViews(sweepOf(id)));
+
+  /* ================================================================ the picture of the engine (js/focus.js) ================================================================ */
+  /* kit of the three stages: a point on the gas wall, a station line across the gas, a stretch of the wall in both halves, and the tag of a result on its way */
+  const HI = '#ffe27a', clip = (m, x) => clamp(x, m.xmin, m.xmax);
+  const fx = C.fx = {
+    p: (m, x, o) => Object.assign({ x: clip(m, x), r: m.rAt(clip(m, x)) }, o),
+    wait: (m, t) => ({ t, v: 'calculating', x: m.xt, r: m.rt }),
+    stn: (d, m, x, o) => d.path([[x, -m.rAt(x)], [x, m.rAt(x)]], Object.assign({ c: HI, w: 2, dash: '6 4' }, o)),
+    wall: (d, m, a, b, o) => [1, -1].forEach(s => d.path(V.wall(m, clip(m, a), clip(m, b)).map(p => [p[0], s * p[1]]), Object.assign({ c: HI, w: 3 }, o))),
+    throat: (d, m) => fx.wall(d, m, m.xt - 0.7 * m.rt, m.xt + 0.7 * m.rt, { w: 5 }),
+    lip: (d, m) => fx.wall(d, m, m.xmax - 0.6 * m.rt, m.xmax, { w: 5 }),
+    /* the gas between two stations, outlined */
+    zone: (d, m, a, b) => { fx.wall(d, m, a, b); fx.stn(d, m, a, { dash: '' }); fx.stn(d, m, b, { dash: '' }); }
+  };
+  const mid = (m, t, v, o, k) => Object.assign({ t, v, x: m.xmin + (k || 0.45) * (m.xt - m.xmin), r: m.rAt(m.xmin) }, o), face = (m, t, v, o) => Object.assign({ t, v, x: m.xmin, r: 0.6 * m.rAt(m.xmin) }, o), thr = (m, t, v, o) => Object.assign({ t, v, x: m.xt, r: m.rt }, o), exit_ = (m, t, v, o) => Object.assign({ t, v, x: m.xmax, r: m.rAt(m.xmax) }, o);
+  const add = (ids, tags, draw) => C.focus.add(ids, { tags, draw });
+  const pcT = m => mid(m, 'Chamber pressure', bar(m.t1.perf.pc), { f: 'pc' }, 0.3), tcT = m => mid(m, 'Chamber temperature', C.T(m.t1.perf.tc), {}, 0.65), ofT = m => face(m, 'Mixture ratio O/F', fmt(m.t1.perf.of, 2), { f: 'of', low: true }), dtT = m => thr(m, 'Throat', dia(2 * m.rt), { f: 'dt' }), ispT = m => exit_(m, 'Isp, sea level', fmt(m.t1.perf.isp_sl, 1) + ' s');
+  const feed = (d, m, s) => { const y = s === 'ox' ? 0.45 : -0.45, r = m.rAt(m.xmin), x = m.xmin; d.path([[x - 0.9 * r, y * r], [x, y * r]], { c: s === 'ox' ? '#8cc0ff' : '#ffb36b', w: 5 }); d.path([[x - 4, y * r + 4], [x, y * r], [x - 4, y * r - 4]], { c: s === 'ox' ? '#8cc0ff' : '#ffb36b', w: 3 }); };
+  const faceLine = (d, m) => d.path([[m.xmin, -m.rAt(m.xmin)], [m.xmin, m.rAt(m.xmin)]], { c: HI, w: 4 });
+  add('combustion', m => [pcT(m), tcT(m), ofT(m), exit_(m, 'c*', fmt(m.t1.perf.cstar, 0) + ' m/s'), face(m, 'Mass flow', flow(m.t1.perf.mdot), { f: 'md' })], (d, m) => { fx.zone(d, m, m.xmin, m.xt); faceLine(d, m); });
+  add('1.1', m => { const p = m.t1.perf; return [face(m, cap(nm(oxOf(m))) + ' in', flow(p.mdot_ox), { f: 'ox' }), face(m, cap(nm(fuelOf(m))) + ' in', flow(p.mdot_fuel), { f: 'fuel', low: true }), pcT(m), exit_(m, 'Mixture ratio O/F', fmt(p.of, 2), { f: 'of' })]; }, (d, m) => { faceLine(d, m); feed(d, m, 'ox'); feed(d, m, 'fuel'); });
+  const side = s => m => {
+    const z = states(m, s), q = k => z.l.find(a => a.k === k), t = (a, n, o) => a && Object.assign({ t: n, v: bar(a.p) + (a.T ? ', ' + C.T(a.T) : '') }, o), j = jacket(m), lo = j && j.direction !== 'co', inj = q('inj'), out = z.cooled && q('jin');
+    return [face(m, cap(nm(z.name)) + ' flow', flow(z.mdot), { f: z.f.split(' ')[0], low: s === 'fuel' }), out ? t(q('jin'), 'Jacket inlet', fx.p(m, lo ? m.xmax : m.xmin)) : t(q('feed'), 'Feed delivery', { x: m.xmin, r: m.rAt(m.xmin), f: z.f }), out && t(q('jout'), 'Jacket outlet', fx.p(m, lo ? m.xmin : m.xmax)), inj && !(out && q('jout') && bar(inj.p) + C.T(inj.T) === bar(q('jout').p) + C.T(q('jout').T)) && t(inj, 'At the injector', { x: m.xmin, r: 0.3 * m.rAt(m.xmin), low: s !== 'fuel' }), !inj && !q('feed') && mid(m, 'Chamber', bar(m.t1.perf.pc))];
+  };
+  const route = s => (d, m) => { const j = jacket(m), fuel = s === 'fuel'; if (j && m.S && j.coolant === (fuel ? fuelOf(m) : oxOf(m))) fx.wall(d, m, m.xmin, m.xmax, { c: fuel ? '#ffb36b' : '#8cc0ff', w: 5 }); faceLine(d, m); feed(d, m, s); };
+  add('1.1/fuel', side('fuel'), route('fuel')); add('1.1/ox', side('ox'), route('ox'));
+  const sized = (d, m) => { fx.throat(d, m); fx.lip(d, m); };
+  add('1.1/pairs', m => {
+    const l = pairSizes(m); if (typeof l === 'string') return [fx.wait(m, 'Propellant pairs')]; const q = l.find(z => z.mine), eta = m.cfg.operating.eta_cstar || 1; if (!q) return [dtT(m), pcT(m)];
+    return [mid(m, pairName(q.r.pair) + ' best O/F', fmt(q.r.of, 2)), thr(m, 'Throat at that O/F', dia(q.dt), { f: 'dt' }), exit_(m, 'Exit at that O/F', dia(q.de), { f: 'eps' }), exit_(m, 'Isp at that O/F', fmt(q.r.isp_amb_s * eta, 1) + ' s', { low: true }), ofT(m)];
+  }, sized);
+  add('1.2', m => [pcT(m), thr(m, 'Throat', dia(2 * m.rt), { f: 'dt' }), exit_(m, 'Thrust', C.forceT(m.t1.perf.thrust, 0), { f: 'thrust' }), face(m, 'Mass flow', flow(m.t1.perf.mdot), { f: 'md', low: true }), tcT(m), ofT(m)], (d, m) => { fx.zone(d, m, m.xmin, m.xt); faceLine(d, m); });
+  add('1.3', m => { const p = m.t1.perf; return [tcT(m), exit_(m, 'γ', fmt(p.gamma, 3)), thr(m, 'c*', fmt(p.cstar, 0) + ' m/s'), face(m, 'Molar mass', fmt(p.mw, 2) + ' g/mol', { low: true }), ofT(m)]; }, (d, m) => { fx.zone(d, m, m.xmin, m.xt); });
+  const STS = m => [['Chamber', m.xmin + 0.3 * (m.xt - m.xmin)], ['Throat', m.xt], ['Exit', m.xmax]], stations = (d, m) => STS(m).forEach(([, x]) => fx.stn(d, m, x));
+  add('1.3/x', m => STS(m).map(([n, x], i) => fx.p(m, x, { t: n, v: C.T(m.tgas(x)) + ', ' + bar(m.pwall(x) * 1e5), f: i === 1 ? 'gas_t' : 'pc' })).concat(fx.p(m, m.xmax, { t: 'Exit Mach', v: fmt(m.mach(m.xmax), 2), low: true, f: 'mach' })), stations);
+  add('1.3/of', m => {
+    const p = m.t1.perf, d = ofRows(m), best = typeof d !== 'string' && d.rows.reduce((a, b) => (b.cstar_ideal > a.cstar_ideal ? b : a));
+    return [tcT(m), ofT(m), thr(m, 'Ideal c*', fmt(p.cstar_ideal, 0) + ' m/s'), best ? exit_(m, 'Best c* at O/F', fmt(best.of, 2), { f: 'of' }) : fx.wait(m, 'Best c*'), face(m, 'Mass flow', flow(p.mdot), { f: 'md', low: true })];
+  }, (d, m) => { fx.zone(d, m, m.xmin, m.xt); faceLine(d, m); });
+  add('1.3/mix', m => {
+    const g = products(m); if (typeof g === 'string') return [fx.wait(m, 'Composition')]; const sp = shares(g);
+    return STS(m).map(([n, x], i) => { const top2 = sp.map(([k, v]) => [k, v[i]]).sort((a, b) => b[1] - a[1]).slice(0, 2); return fx.p(m, x, { t: n, v: top2.map(([k, v]) => k + ' ' + fmt(100 * v, 1) + ' %').join(', '), f: 'of' }); });
+  }, stations);
+  add('1.4', m => [pcT(m), ofT(m), dtT(m), ispT(m), exit_(m, 'Thrust held', C.forceT(m.t1.perf.thrust, 0), { low: true })], sized);
+  add('1.4/*', m => {
+    const id = C.focus.id(), x = sweepOf(id), p = m.t1.perf, ex = exit_(m, 'Exit', dia(2 * m.rAt(m.xmax)), { f: 'eps' });
+    if (x === 'pc') return [pcT(m), dtT(m), ex, ispT(m)];
+    if (x === 'eps') return [exit_(m, 'Area ratio', fmt(m.cfg.chamber.eps, 1), { f: 'eps' }), Object.assign(ex, { low: true }), dtT(m), mid(m, 'Chamber pressure', bar(p.pc), { f: 'pc' })];
+    const d = ofRows(m), best = typeof d !== 'string' && d.rows.reduce((a, b) => (b.isp_amb_eff > a.isp_amb_eff ? b : a));
+    return [ofT(m), tcT(m), dtT(m), ispT(m), x === 'both' ? face(m, 'Chamber pressure', bar(p.pc), { f: 'pc' }) : best ? face(m, 'Best Isp at O/F', fmt(best.of, 2), { f: 'of' }) : fx.wait(m, 'Best O/F')];
+  }, sized);
+  add('1.5', m => {
+    const w = C.wallMargin && C.wallMargin(), L = m.L && C.limitK && C.limitK(), i = m.L ? m.L.T_wg.indexOf(Math.max(...m.L.T_wg)) : 0, hot = m.L ? m.L.x[i] : m.xt;
+    return [w && fx.p(m, hot, { t: 'Hot wall, as judged', v: C.T(w.T), bad: w.margin < 0, f: 'lim' }), w && fx.p(m, hot, { t: 'Limit', v: C.T(L), low: true, f: 'lim' }), pcT(m), ofT(m), !jacket(m) && mid(m, 'Cooling jacket', 'none', { low: true })];
+  }, (d, m) => { if (m.L) fx.wall(d, m, m.xmin, m.xmax); else fx.zone(d, m, m.xmin, m.xt); });
 })(CAE);

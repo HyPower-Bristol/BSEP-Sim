@@ -27,7 +27,7 @@
     if (!rows.length) return '<div class="hint">No liner matches. Clear the search or the filters.</div>';
     return '<table class="q"><tr class="gh"><th>Liner</th>' + [['k', 'W/(m K)'], ['yield', 'MPa'], ['uts', 'MPa'], ['E', 'GPa']].map(p => '<th style="text-align:right">' + ({ k: 'Conductivity', yield: 'Yield', uts: 'Tensile', E: 'Modulus' })[p[0]] + ', ' + p[1] + '</th>').join('') + '<th style="text-align:right">Limit, ' + ku('T') + '</th><th>Compare</th></tr>'
       + rows.map(c => '<tr class="pickrow" data-mpick="' + H(c.liner) + '" style="cursor:pointer;' + (c.liner === M.pick ? 'background:var(--band)' : '') + '"><td class="sy" style="width:auto">' + H(nice(c.liner)) + (c.liner === cur ? ' <b>(in use)</b>' : '') + (c.structural_missing.length ? '<br><span style="color:var(--st-need)">no ' + H(c.structural_missing.map(p => (LAB()[p] || p).split(',')[0]).map(t => (/^(Young|Poisson)/.test(t) ? t : t.toLowerCase())).join(', ')) + '</span>' : '') + '</td>'
-        + ['k', 'yield', 'uts', 'E'].map(p => '<td class="v">' + val(by(c, p)) + '</td>').join('') + '<td class="v">' + (c.T_wg_limit == null ? 'none' : kd('T', c.T_wg_limit, 0)) + '</td><td class="v"><input type="checkbox" data-mcmp="liner:' + H(c.liner) + '" aria-label="Compare ' + H(nice(c.liner)) + '"' + (M.cmp.includes('liner:' + c.liner) ? ' checked' : '') + '></td></tr>').join('') + '</table>';
+        + ['k', 'yield', 'uts', 'E'].map(p => '<td class="v">' + val(by(c, p)) + '</td>').join('') + '<td class="v">' + (c.T_wg_limit == null ? 'not held' : kd('T', c.T_wg_limit, 0)) + '</td><td class="v"><input type="checkbox" data-mcmp="liner:' + H(c.liner) + '" aria-label="Compare ' + H(nice(c.liner)) + '"' + (M.cmp.includes('liner:' + c.liner) ? ' checked' : '') + '></td></tr>').join('') + '</table>';
   }
   const LAB = () => { const l = cache['/api/material-library']; return (l && l.d && l.d.labels) || {}; };
   function preview(c) {
@@ -60,7 +60,7 @@
       card('sec-assign', 'liner', 'Assigned materials', 'what each part is made of', '<div id="assignTbl"></div>')
       + card('sec-library', 'material-library', 'Library', 'select a liner to preview it, then use it', '<div class="act"><label>Find <input class="txt" id="mlFind" value="' + H(M.find) + '" placeholder="name or condition" style="width:130px"></label><label>Alloy <select id="mlFam"></select></label><label><input type="checkbox" id="mlFull"' + (M.full ? ' checked' : '') + '> with strength data</label><label>Values at <input class="txt" id="mlT" inputmode="decimal" style="width:56px"> <span id="mlTu"></span></label></div><div id="libTbl" style="max-height:330px;overflow:auto"></div>')
       + card('sec-preview', 'material-library', 'Preview', 'each property with its source and the temperatures it is held for', '<div id="mlPrev"></div>')
-      + card('sec-compare', 'material-compare', 'Compare', 'one property of two or more materials, at the held points only', '<div id="mcBox"></div><div id="ch-mcmp"></div><div id="mcTbl"></div>') + C.BM.html(),
+      + card('sec-compare', 'material-compare', 'Compare', 'one property of two or more materials, inside the span the data cover', '<div id="mcBox"></div><div id="ch-mcmp"></div><div id="mcTbl"></div>') + C.BM.html(),
       inspector() + '<div class="panelbox"><div id="results"></div></div>'),
     update() {
       const lib = q('#libTbl'); const keep = lib && lib.scrollTop; old.update.call(this); this.fill(); if (lib && keep) lib.scrollTop = keep;          /* the round-1 update fills the banner, the assignment and the selected liner */

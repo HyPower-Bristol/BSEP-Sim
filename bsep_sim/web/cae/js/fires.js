@@ -4,7 +4,7 @@
 /* BSEP-Sim/CAE Results tab: every held fire against its prediction. Task `fires` (bsep_sim/validation/fires.py, docs/verification/fires.md). Does not depend on the
    design on screen. All rows are drawn alike, whether the model meets them or not. */
 (function (C) {
-  const { q, qa, H, GL, A, cap, cv } = C, F = { d: null, err: null, busy: false, g: null, pick: null }, COL = { yes: '--k1', no: '--k2', unknown: '--k3' }, SPAN = [0.1, 10];
+  const { q, qa, H, GL, A, cap, cv } = C, F = C.heldFires = { d: null, err: null, busy: false, g: null, pick: null }, COL = { yes: '--k1', no: '--k2', unknown: '--k3' }, SPAN = [0.1, 10];
   const on = () => A.tab === 'results' && A.emb && A.emb.page === 'r:fires', n3 = v => (v == null ? '-' : sig(v, 3)), lg = v => Math.log10(v);
   const seat = r => (r.ratio == null ? (r.predicted > r.measured ? SPAN[1] : SPAN[0]) : Math.min(SPAN[1], Math.max(SPAN[0], r.ratio)));
   const dot = (x, y, r, i, edge) => { const c = cv(COL[r.before]), a = 'data-fr="' + i + '" fill="' + (r.scored ? c : cv('--surf')) + '" stroke="' + (F.pick === i ? cv('--ink') : c) + '" stroke-width="' + (F.pick === i ? 2.6 : 1.3) + '" style="cursor:pointer"', t = '<title>' + H([r.engine, r.fire, r.detail].filter(Boolean).join(', ') + ': predicted ' + n3(r.predicted) + ', measured ' + n3(r.measured) + (r.why ? '. Not scored: ' + r.why : '')) + '</title>';
