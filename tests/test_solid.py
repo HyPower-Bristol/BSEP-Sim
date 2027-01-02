@@ -176,3 +176,9 @@ def test_a_spoiled_cut_is_tried_again_on_the_same_body():
     M = solid.Model(params.build_params("configs/example_1kN_50bar.yaml"))
     assert M.notes == []
     assert M.outside.is_valid and M.whole.is_valid and len(M.whole.solids()) == 1
+
+
+def test_a_collar_that_spoils_the_cuts_goes_on_in_one_union():
+    """A collar added to this blended body left one that no port could be cut into, and the finished engine lacked parts. Apart: the kernel crashes on two of its roundings."""
+    made, notes = solid.apart("view", params.build_params("configs/example_2kN_30bar_n2o_ethanol.yaml"))
+    assert made and not any("could not be joined" in n for n in notes)

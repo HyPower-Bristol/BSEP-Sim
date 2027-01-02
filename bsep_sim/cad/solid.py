@@ -240,7 +240,7 @@ def join_all(part, tools, notes):
     for k, (name, _, radii) in enumerate(tools):
         if name not in held:      # tried on the first of its kind, alone
             held[name] = next((r for r in radii if _fits(whole, edges(k), r, name)), None)
-            if held[name] is None:
+            if held[name] is None and radii:
                 notes.append(f"No blend at the {name}: none fits.")
         if held[name]:
             blends.append((k, held[name]))
@@ -605,6 +605,7 @@ class Model:
         for what, (tool, angles), radii in (("fins", fins(E, E.fin_start), [r for r in (1.6, 1.0, 0.5) if r <= root]), ("lugs", lugs(E), (3.0, 2.0, 1.5, 1.0, 0.5))):
             add += [(what[:-1] + " root", tool.rotate(b.Axis.Z, math.degrees(a)), radii) for a in angles]
         self.tools = add
+        whole, said = copy.deepcopy((s, add)), list(notes)      # before the kernel has had them
         s = self._with_collars(s, add, notes) if add else s
         cut = cavities(E)
         for p in self.ports:
@@ -624,10 +625,12 @@ class Model:
         if (E.P.get("mount") or {}).get("type") not in (None, "plate"):
             self.holes += [(np.array([g["eye"] * math.cos(a), g["eye"] * math.sin(a), -g["uc"]]), np.array([-math.sin(a), math.cos(a), 0]), r + 1.0) for a in lugs_at(E)]
         self.metal = _metal(self)
-        for room in (1.05, 0.98, 1.12, 0.90):      # a cut that only grazes the ring spoils the solid
-            self.outside = copy.deepcopy(s) - (cut + bolt_holes(E, room))      # a cut that fails can spoil what it was made from
-            if self.outside.is_valid:
-                break
+        room = self._cut(s, cut)
+        collars = [(p["name"] + " collar", port_collar(p), ()) for p in self.ports if p["land"] > p["R"]]
+        if not self.outside.is_valid and collars:      # a collar added afterwards can leave a body that takes no cut: all of them in one union
+            notes[:] = said
+            s = join_all(whole[0], whole[1] + collars, notes)
+            room = self._cut(s, cut)
         cut += bolt_holes(E, room)
         self.inner = inner_wall(E)
         self.whole = None      # one piece, so no seam shows in the bore or at the exit
@@ -647,6 +650,14 @@ class Model:
             lost = missing(self, self.whole)
             if lost:      # the kernel calls a solid valid that has lost a part: never shown as the finished engine
                 raise ValueError("parts are missing from the finished body: " + ", ".join(lost))
+
+    def _cut(self, s, cut):
+        """`outside` from the body, and the room for the nuts that gave it."""
+        for room in (1.05, 0.98, 1.12, 0.90):      # a cut that only grazes the ring spoils the solid
+            self.outside = copy.deepcopy(s) - (cut + bolt_holes(self.E, room))      # a cut that fails can spoil what it was made from
+            if self.outside.is_valid:
+                break
+        return room
 
     def _with_collars(self, s, add, notes):
         """The body with everything that stands on it, and the collars of the slanted ports. A collar added to the blended body can give a broken solid: then each goes

@@ -64,10 +64,15 @@
   const width = (t, sz) => { if (pen === null && typeof document !== 'undefined') { pen = document.createElement('canvas').getContext('2d'); pen.font = '600 12px ' + getComputedStyle(document.body).fontFamily; } return pen ? pen.measureText(plain(t)).width * (sz || 12) / 11.3 : plain(t).length * (sz || 12) * 0.59; };
   if (typeof document !== 'undefined' && document.fonts) document.fonts.ready.then(() => { pen = null; if (C.views && C.views.draw) C.views.draw(); });
   const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-  /* text in px. Every label keeps its box, so that one placed later with K.note can keep clear of it */
+  const cover = (a, b) => hits([a[0] + 1.6, a[1] + 1.6, a[2] - 1.6, a[3] - 1.6], [b[0] + 1.6, b[1] + 1.6, b[2] - 1.6, b[3] - 1.6]);      /* two lines 12 px apart do not cover each other */
+  /* a kit for the text of one mark: it knows the labels that are placed already, and adds its own to them */
+  K.sub = function () { return Object.assign(new Kit(this.W, this.H), { boxes: this.boxes, was: this.was, fit: this.fit }); };
+  /* text in px. Every label keeps its box, so that one placed later with K.note can keep clear of it. While a second design is compared, the labels are longer
+     and stand closer: one that would cover an earlier one moves up or down. down: tried below first. fix: one that stays with its mark */
   K.textPx = function (x, y, t, o) {
     o = o || {}; const a = o.a || 'middle'; let w = width(t, o.sz); if (w > this.W - 6) { const sz = Math.max(8, Math.floor((o.sz || 11.3) * (this.W - 6) / w * 10) / 10); o = Object.assign({}, o, { sz }); w = width(t, sz); }      /* a line longer than the picture, on a phone, is set smaller */
     x = a === 'start' ? Math.min(x, this.W - w - 3) : a === 'end' ? Math.max(x, w + 3) : Math.max(w / 2 + 3, Math.min(this.W - w / 2 - 3, x)); const l = a === 'start' ? x : a === 'end' ? x - w : x - w / 2;
+    if ((this.was || this.fit) && !o.fix) { const free = v => v > 11 && v < this.H - 2 && !this.boxes.some(b => cover([l - 2, v - 11, l + w + 2, v + 4], b)); y = [0, -8, 8, -16, 16, -24, 24].map(k => y + (o.down ? -k : k)).find(free) ?? y; }
     this.boxes.push([l - 2, y - 11, l + w + 2, y + 4]);
     return this.raw('<text x="' + N(x) + '" y="' + N(y) + '" text-anchor="' + a + '" fill="' + tone(o.c) + '"' + (o.b ? ' font-weight="600"' : '') + (o.sz ? ' style="font-size:' + o.sz + 'px"' : '') + '>' + t + '</text>', o.f);
   };
@@ -82,20 +87,20 @@
     const nx = uy, ny = -ux, h = q => q[0] * nx + q[1] * ny, base = off >= 0 ? Math.max(h(a), h(b)) + off : Math.min(h(a), h(b)) + off, foot = q => { const k = base - h(q); return [q[0] + nx * k, q[1] + ny * k]; }, A_ = foot(a), B_ = foot(b), sg = Math.sign(off) || 1, L = Math.hypot(B_[0] - A_[0], B_[1] - A_[1]), ang = Math.atan2(uy, ux), w = width(t), flat = Math.abs(uy) < 0.35, short = L < 20;
     const ext = (q, Q) => (Math.hypot(Q[0] - q[0], Q[1] - q[1]) < 4 ? '' : 'M' + N(q[0] + nx * 3 * sg) + ' ' + N(q[1] + ny * 3 * sg) + 'L' + N(Q[0] + nx * 4 * sg) + ' ' + N(Q[1] + ny * 4 * sg));
     let s = LN(ext(a, A_) + ext(b, B_), ' opacity=".55"') + (short ? LN('M' + N(A_[0] - ux * 14) + ' ' + N(A_[1] - uy * 14) + 'L' + N(B_[0] + ux * 14) + ' ' + N(B_[1] + uy * 14)) + AR(arrow(A_[0], A_[1], ang) + arrow(B_[0], B_[1], ang + Math.PI)) : LN('M' + N(A_[0]) + ' ' + N(A_[1]) + 'L' + N(B_[0]) + ' ' + N(B_[1])) + AR(arrow(A_[0], A_[1], ang + Math.PI) + arrow(B_[0], B_[1], ang)));
-    const mx = (A_[0] + B_[0]) / 2, my = (A_[1] + B_[1]) / 2, out = flat && L < w + 8, kit = new Kit(this.W, this.H);      /* a text that does not fit between the arrows stands beside them */
+    const mx = (A_[0] + B_[0]) / 2, my = (A_[1] + B_[1]) / 2, out = flat && L < w + 8, kit = this.sub();      /* a text that does not fit between the arrows stands beside them */
     const xr = Math.max(A_[0], B_[0]) + 18, xl = Math.min(A_[0], B_[0]) - 18, fits = xr + w < this.W - 4; if (flat && (!out || !fits && xl - w < 4)) kit.textPx(mx, my - 5, t); else if (flat) kit.textPx(fits ? xr : xl, my + 4, t, { a: fits ? 'start' : 'end' }); else { const right = o.side ? o.side > 0 : nx * sg > 0; const k = o.pos == null ? 0.5 : o.pos; kit.textPx(A_[0] + (B_[0] - A_[0]) * k + (right ? 7 : -7), A_[1] + (B_[1] - A_[1]) * k + 4, t, { a: right ? 'start' : 'end' }); }
-    this.boxes.push(...kit.boxes); return this.raw('<path class="hit" d="M' + N(A_[0]) + ' ' + N(A_[1]) + 'L' + N(B_[0]) + ' ' + N(B_[1]) + '"/>' + s + kit.g.join(''), o.f);
+    return this.raw('<path class="hit" d="M' + N(A_[0]) + ' ' + N(A_[1]) + 'L' + N(B_[0]) + ' ' + N(B_[1]) + '"/>' + s + kit.g.join(''), o.f);
   };
   /* a radius: an arrow from the centre to the arc at the angle a (degrees, 0 to the right, 90 up). A centre outside the drawing is left out and the line starts inside */
   K.rad = function (cx, cy, r, a, t, o) {
-    o = o || {}; t = this.both(t, o.f); if (this.other) return this; const t_ = a * Math.PI / 180, ex = this.X(cx + r * Math.cos(t_)), ey = this.Y(cy + r * Math.sin(t_)), l = Math.min(r * this.s, o.len || 60), sx = ex - l * Math.cos(t_), sy = ey + l * Math.sin(t_), cen = l >= r * this.s - 0.5, k = new Kit(this.W, this.H);
-    k.textPx(sx + (o.side || (Math.cos(t_) > 0 ? -1 : 1)) * 7, sy + (o.dy == null ? -5 : o.dy), t, { a: (o.side || (Math.cos(t_) > 0 ? -1 : 1)) > 0 ? 'start' : 'end' }); this.boxes.push(...k.boxes);
+    o = o || {}; t = this.both(t, o.f); if (this.other) return this; const t_ = a * Math.PI / 180, ex = this.X(cx + r * Math.cos(t_)), ey = this.Y(cy + r * Math.sin(t_)), l = Math.min(r * this.s, o.len || 60), sx = ex - l * Math.cos(t_), sy = ey + l * Math.sin(t_), cen = l >= r * this.s - 0.5, k = this.sub();
+    k.textPx(sx + (o.side || (Math.cos(t_) > 0 ? -1 : 1)) * 7, sy + (o.dy == null ? -5 : o.dy), t, { a: (o.side || (Math.cos(t_) > 0 ? -1 : 1)) > 0 ? 'start' : 'end' });
     return this.raw('<path class="hit" d="M' + N(sx) + ' ' + N(sy) + 'L' + N(ex) + ' ' + N(ey) + '"/>' + LN('M' + N(sx) + ' ' + N(sy) + 'L' + N(ex) + ' ' + N(ey)) + AR(arrow(ex, ey, -t_)) + (cen ? '<circle cx="' + N(sx) + '" cy="' + N(sy) + '" r="2.4" fill="currentColor"/>' : '') + k.g.join(''), o.f);
   };
   /* the angle at a point between the direction 0 (or o.from) and a, in degrees, with an arc of R px */
   K.angle = function (x, y, a, t, o) {
-    o = o || {}; t = this.both(t, o.f); if (this.other) return this; const f = (o.from || 0) * Math.PI / 180, b = a * Math.PI / 180, R = o.R || 46, cx = this.X(x), cy = this.Y(y), P = (q, r) => N(cx + r * Math.cos(q)) + ' ' + N(cy - r * Math.sin(q)), m = (f + b) / 2, k = new Kit(this.W, this.H), right = Math.cos(m) >= 0;
-    k.textPx(cx + (R + 6) * Math.cos(m), cy - (R + 6) * Math.sin(m) + (Math.abs(Math.sin(m)) < 0.16 ? (b > f ? -6 : 15) : 4), t, { a: right ? 'start' : 'end' }); this.boxes.push(...k.boxes);
+    o = o || {}; t = this.both(t, o.f); if (this.other) return this; const f = (o.from || 0) * Math.PI / 180, b = a * Math.PI / 180, R = o.R || 46, cx = this.X(x), cy = this.Y(y), P = (q, r) => N(cx + r * Math.cos(q)) + ' ' + N(cy - r * Math.sin(q)), m = (f + b) / 2, k = this.sub(), right = Math.cos(m) >= 0;
+    k.textPx(cx + (R + 6) * Math.cos(m), cy - (R + 6) * Math.sin(m) + (Math.abs(Math.sin(m)) < 0.16 ? (b > f ? -6 : 15) : 4), t, { a: right ? 'start' : 'end' });
     return this.raw(LN('M' + N(cx) + ' ' + N(cy) + 'L' + P(f, R + 10), ' stroke-dasharray="5 3"') + LN('M' + P(f, R) + 'A' + R + ' ' + R + ' 0 0 ' + (b > f ? 0 : 1) + ' ' + P(b, R)) + '<path class="hit" d="M' + P(f, R) + 'A' + R + ' ' + R + ' 0 0 ' + (b > f ? 0 : 1) + ' ' + P(b, R) + '"/>' + k.g.join(''), o.f);
   };
   /* whether a straight line runs through a box, looked at every 3 px */
@@ -104,7 +109,7 @@
   K.note = function (x, y, dx, dy, t, o) {
     o = o || {}; t = this.both(t, o.f); if (this.other) return this; const px = this.X(x), py = this.Y(y), a = dx < 0 ? 'end' : 'start', w = width(t); let tx = Math.max(a === 'end' ? w + 4 : 4, Math.min(a === 'end' ? this.W - 4 : this.W - w - 4, px + dx)), ty = py + dy;
     const at = v => [a === 'end' ? tx - w - 2 : tx - 2, v - 11, a === 'end' ? tx + 2 : tx + w + 2, v + 4], free = v => v > 11 && v < this.H - 3 && !this.boxes.some(b => hits(at(v), b)); const find = (ok, n) => { for (let i = 0; i < n; i++) { const v = py + dy + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (n > 24 ? 4 : 8); if (ok(v)) return v; } return null; }, clear = this.chart ? find(v => free(v) && !this.lines.some(l => runs(l, at(v))), 33) : null; ty = clear != null ? clear : find(free, 24) ?? ty;
-    const k = new Kit(this.W, this.H); k.textPx(tx, ty, t, { a }); this.boxes.push(...k.boxes);
+    const k = this.sub(); k.textPx(tx, ty, t, { a, fix: true });      /* its line is drawn to this place */
     return this.raw(LN('M' + N(px) + ' ' + N(py) + 'L' + N(tx + (a === 'end' ? 3 : -3)) + ' ' + N(ty - 4)) + '<circle cx="' + N(px) + '" cy="' + N(py) + '" r="2" fill="currentColor"/>' + k.g.join(''), o.f);
   };
   /* a handle that can be dragged. o: f feature, axis 'x' or 'y', on(v, done): the place of the handle in the unit of the drawing while it moves and at the end.
@@ -119,7 +124,7 @@
     this.raw('<path d="M' + N(L) + ' ' + N(T) + 'V' + N(B) + 'H' + N(R) + '" stroke="var(--axis)" fill="none"/>'); if (o.x) this.textPx((L + R) / 2, B + 31, o.x, { c: 'soft' }); if (o.y) this.textPx(Math.max(4, L - w - 6), T - 9, o.y, { a: 'start', c: 'soft' }); return this;
   };
   /* a colour key along the top: [[colour, name]] */
-  K.key = function (l) { let x = 8; for (const [c, t] of l) { this.raw('<path d="M' + N(x) + ' 12h14" stroke="' + c + '" stroke-width="3"/>'); this.textPx(x + 19, 16, t, { a: 'start' }); x += 34 + width(t); } return this; };
+  K.key = function (l) { let x = 8; for (const [c, t] of l) { this.raw('<path d="M' + N(x) + ' 12h14" stroke="' + c + '" stroke-width="3"/>'); this.textPx(x + 19, 16, t, { a: 'start', fix: true }); x += 34 + width(t); } return this; };
   K.scale = function () { const k = this.s * 25.4 / 96; return k >= 1 ? sigN(k) + ' : 1' : '1 : ' + sigN(1 / k); };      /* at 96 px to the inch */
   const sigN = v => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
   K.svg = function (label) { return '<svg width="' + this.W + '" height="' + this.H + '" viewBox="0 0 ' + this.W + ' ' + this.H + '" role="img" aria-label="' + H(label) + '"><defs>' + Object.values(this.defs).map(x => x[1]).join('') + '</defs>' + this.g.join('') + '</svg>'; };
@@ -195,7 +200,7 @@
   /* the frames on the picture of the whole engine */
   const marks = m => {
     const g = q('#vpg'), e = C.vpE; if (!g || !e) return; qa('.vxm', g).forEach(x => x.remove()); const t = document.createElementNS('http://www.w3.org/2000/svg', 'g'), used = qa('text', g).map(x => { const b = x.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; }); t.setAttribute('class', 'vxm'); const vp = q('#vp'), vw = vp.clientWidth, vh = vp.clientHeight;      /* a frame that runs past the picture is cut at its edge */
-    t.innerHTML = shown.map(v => [v, v.box && v.box(m)]).filter(k => k[1]).map(([v, [a, b, c, d]]) => { const x = Math.max(3, e.X(Math.min(a, c))), y = Math.max(3, e.Y(Math.max(b, d))), w = Math.max(6, Math.min(vw - 3, e.X(Math.max(a, c))) - x), h = Math.max(6, Math.min(vh - 3, e.Y(Math.min(b, d))) - y), spot = (v.left ? [[0, 0], [0, h], [w / 2, 0], [w, 0]] : [[w, 0], [0, 0], [w / 2, 0], [w, h]]).map(p => [Math.max(11, Math.min(vw - 11, x + p[0])), Math.max(11, Math.min(vh - 11, y + p[1]))]), box_ = p => [p[0] - 10, p[1] - 10, p[0] + 10, p[1] + 10], [lx, ly] = spot.find(p => !used.some(u => hits(box_(p), u))) || spot[0]; used.push(box_([lx, ly])); return '<g data-vxto="' + v.id + '"><title>' + H(v.L + ': ' + v.title) + '</title><rect x="' + N(x) + '" y="' + N(y) + '" width="' + N(w) + '" height="' + N(h) + '" rx="3"/><circle cx="' + N(lx) + '" cy="' + N(ly) + '" r="9"/><text x="' + N(lx) + '" y="' + N(ly + 4) + '">' + v.L + '</text></g>'; }).join(''); g.appendChild(t);
+    t.innerHTML = shown.map(v => [v, v.box && v.box(m)]).filter(k => k[1]).map(([v, [a, b, c, d]]) => { const x = Math.max(3, e.X(Math.min(a, c))), y = Math.max(3, e.Y(Math.max(b, d))), w = Math.max(6, Math.min(vw - 3, e.X(Math.max(a, c))) - x), h = Math.max(6, Math.min(vh - 3, e.Y(Math.min(b, d))) - y), spot = (v.left ? [[0, 0], [0, h], [w / 2, 0], [w, 0]] : [[w, 0], [0, 0], [w / 2, 0], [w, h]]).map(p => [Math.max(11, Math.min(vw - 11, x + p[0])), Math.max(11, Math.min(vh - 11, y + p[1]))]), box_ = p => [p[0] - 10, p[1] - 10, p[0] + 10, p[1] + 10], [lx, ly] = spot.concat([-20, 20, -40, 40].map(k => [Math.max(11, Math.min(vw - 11, spot[0][0] + k)), spot[0][1]])).find(p => !used.some(u => hits(box_(p), u))) || spot[0]; used.push(box_([lx, ly])); return '<g data-vxto="' + v.id + '"><title>' + H(v.L + ': ' + v.title) + '</title><rect x="' + N(x) + '" y="' + N(y) + '" width="' + N(w) + '" height="' + N(h) + '" rx="3"/><circle cx="' + N(lx) + '" cy="' + N(ly) + '" r="9"/><text x="' + N(lx) + '" y="' + N(ly + 4) + '">' + v.L + '</text></g>'; }).join(''); g.appendChild(t);
   };
   /* a feature, marked in every view and in the inputs */
   const mark = f => { qa(':is(#vx,.vpf) .hot,#inpcol tr.vxhot').forEach(e => e.classList.remove('hot', 'vxhot')); if (!f) return; for (const k of f.split(' ')) { qa(':is(#vx,.vpf) [data-f~="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('hot')); qa('#inpcol tr[data-r="' + CSS.escape(k) + '"]').forEach(e => e.classList.add('vxhot')); } };

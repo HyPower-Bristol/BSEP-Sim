@@ -129,3 +129,12 @@ def test_the_flow_field_pages_draw_their_views_from_the_flow_run():
     assert "Axis 3.50" in main[1] and "1-D 2.96" in main[1] and "Ambient 1.013" in main[2]
     assert "Wall at the exit" in inside[0]
     assert "At the exit 0.35" in plume[0] and "At the exit 3.50" in plume[1]
+
+
+def test_labels_keep_clear_of_each_other_while_a_design_is_compared():
+    """With both values in them, labels are longer: one that would cover another moves, also the text of a dimension. Without a comparison nothing moves."""
+    r = _node("const f=c=>{const d=new K(400,300).frame(0,0,400,300,{pad:[0,0,0,0]});if(c)d.was={};d.textPx(200,100,'3,405 (3,389)');d.textPx(240,104,'3,439 (3,417)');"
+              "d.dim([200,180],[200,220],1,'Channel 1.40 (1.82) mm',{side:1});d.textPx(240,204,'320 (331) K');d.textPx(240,190,'below',{down:true});return d.boxes};console.log(JSON.stringify([f(0),f(1)]))")
+    cover = lambda l: [(i, j) for i, a in enumerate(l) for j, b in enumerate(l[i + 1:], i + 1) if a[0] < b[2] and a[2] > b[0] and a[1] + 3.2 < b[3] and a[3] - 3.2 > b[1]]
+    assert cover(r[0]) and not cover(r[1])
+    assert [b[1] for b in r[0][:2]] == [89, 93]

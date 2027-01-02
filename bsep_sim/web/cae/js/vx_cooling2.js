@@ -59,9 +59,9 @@
       if (s.length > 1) { d.path(s, { c: 'bad', w: 1.6, dash: '6 4' }); d.note(...s[s.length - 1], 10, -14, name[0].toUpperCase() + name.slice(1), { c: 'bad' }); }
       if (pc != null) { d.path([[x0, pc], [x1, pc]], { c: 'soft', dash: '2 4' }); d.textPx(d.X(x1) - 4, d.Y(pc) + 15, 'Critical pressure ' + P(f.p_crit_bar * 1e5), { a: 'end', c: 'soft' }); }
       d.path(w, { c: '#c9702b', w: 2 }); d.path(b, { c: '#3b7dd8', w: 3, f: 'cool' });
+      d.key([['#3b7dd8', cname(m)[0].toUpperCase() + cname(m).slice(1) + ', bulk'], ['#c9702b', 'at the channel wall']]);      /* before the names, which keep clear of it */
       const n = b.length, i0 = L.T_b.indexOf(Math.min(...L.T_b)), i1 = L.T_b.indexOf(Math.max(...L.T_b)); d.circle; d.note(...b[i0], 24, 26, 'Inlet ' + T(L.T_b[i0]) + ', ' + P(L.p_bar[i0] * 1e5), { f: 'tin pin' }); d.note(...b[i1], 20, 30, 'Outlet ' + T(L.T_b[i1]) + ', ' + P(L.p_bar[i1] * 1e5));
       const im = L.T_wc.indexOf(Math.max(...L.T_wc)); d.note(...w[im], -30, -24, 'Hottest channel wall ' + T(L.T_wc[im]));
-      d.key([['#3b7dd8', cname(m)[0].toUpperCase() + cname(m).slice(1) + ', bulk'], ['#c9702b', 'at the channel wall']]);
     } };
   const coolant3 = { id: 'coolant3', title: 'Coolant in the jacket', sub: () => '3-D, coloured by coolant temperature', h: 320,
     cad: m => (m.L ? { look: [28, 20], at: [(m.xmin + m.xmax) / 2, 0, 0], ...whole(m, 28, 20), cut: 60, field: 'coolant_t' } : need),

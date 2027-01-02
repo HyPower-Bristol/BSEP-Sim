@@ -312,13 +312,15 @@
       const mine = Object.assign({}, near, g.rows[0], { of: p.of, mine: true }), l = [rows[0], mine, best, rows[rows.length - 1]].sort((a, b) => a.of - b.of);
       const split = r => (tank ? [r.mdot_ox * burn / ox.rho * 1000, r.mdot_fuel * burn / fu.rho * 1000] : [r.mdot_ox, r.mdot_fuel]);
       const P = [['Chamber temperature, ' + ku('T'), r => [KIND.T.to(r.tc_K)], 0, 'of'], ['Isp at sea level, s', r => [r.isp_amb_eff], 1, 'of'], [tank ? 'Tank volume, L' : 'Mass flow, ' + ku('M'), r => (tank ? split(r) : split(r).map(v => KIND.M.to(v))), tank ? 1 : 3, 'of md'], ['Throat diameter, ' + ku('Lmm'), r => [KIND.Lmm.to(r.d_t_mm / 1e3)], U.l === 'in' ? 3 : 1, 'dt']];
-      px(d); const narrow = d.W < 700, cols = narrow ? 2 : 4, cw = d.W / cols, ch = d.H / (narrow ? 2 : 1);
-      P.forEach(([name, get, dp, f], k) => { const x = (k % cols) * cw, y = Math.floor(k / cols) * ch, base = y + ch - 40, top = y + 50, vmax = Math.max(...l.map(r => get(r).reduce((a, b) => a + b, 0))), sc = (base - top) / vmax, bw = Math.min(44, (cw - 20) / 4 - 8), step = (cw - 16) / 4;
+      px(d); const narrow = d.W < 700, cols = narrow ? 2 : 4, cw = d.W / cols, ch = d.H / (narrow ? 2 : 1), two = !!other() && cw < 250;      /* two: compared in narrow panels, where the numbers under the bars need two lines */
+      const late = [], say = (...a) => late.push(a);      /* the numbers go over all the bars */
+      P.forEach(([name, get, dp, f], k) => { const x = (k % cols) * cw, y = Math.floor(k / cols) * ch, base = y + ch - (two ? 60 : 43), top = y + 50, vmax = Math.max(...l.map(r => get(r).reduce((a, b) => a + b, 0))), sc = (base - top) / vmax, bw = Math.min(44, (cw - 20) / 4 - 8), step = (cw - 16) / 4;
         txt(d, x + cw / 2, y + 16, name, { b: 1 }); if (k === 2) txt(d, x + cw / 2, y + 32, 'oxidiser blue, fuel orange', { c: 'soft', sz: 11 });
         l.forEach((r, i) => { const cx = x + 8 + step * (i + 0.5), v = get(r), tot = v.reduce((a, b) => a + b, 0); let yb = base;
           v.forEach((q, j) => { const hh = q * sc, col = v.length > 1 ? (j ? FU : OX) : r.mine ? '#e8a565' : '#aab4c6'; box(d, cx - bw / 2, yb - hh, bw, hh, { fill: col, c: r.mine ? 'ink' : 'none', w: 2, f, same: false }); yb -= hh; });
-          txt(d, cx, yb - 6, fmt(tot, dp), { b: r.mine, sz: 11, f }); txt(d, cx, base + 16, fmt(r.of, 2), { b: r.mine, sz: 11, f: 'of' }); });
-        line(d, [[x + 8, base], [x + cw - 8, base]], { c: 'line', w: 1, same: true }); txt(d, x + cw / 2, base + 32, 'O/F, design ' + fmt(p.of, 2) + ', best Isp ' + fmt(best.of, 2), { c: 'soft', sz: 11 }); });
+          say(cx, yb - 6, fmt(tot, dp), { b: r.mine, sz: 11, f }); say(cx, base + 16, fmt(r.of, 2), { b: r.mine, sz: 11, f: 'of', down: true }); });
+        line(d, [[x + 8, base], [x + cw - 8, base]], { c: 'line', w: 1, same: true }); say(x + cw / 2, base + (two ? 45 : 28), 'O/F, design ' + fmt(p.of, 2), { c: 'soft', sz: 11 }); say(x + cw / 2, base + (two ? 57 : 40), 'best Isp ' + fmt(best.of, 2), { c: 'soft', sz: 11 }); });
+      late.forEach(a => txt(d, ...a));
     }
   };
 
