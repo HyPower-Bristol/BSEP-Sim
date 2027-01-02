@@ -12,6 +12,7 @@ from scipy.optimize import brentq
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.heat import wall_section as ws
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 CELL = dict(h_c=20000.0, T_b=320.0, w=1.2e-3, p=3.0e-3, t=0.8e-3, h=1.4e-3)
@@ -89,7 +90,7 @@ def test_mesh_and_inputs():
 
 
 def _run(**k):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(transient=None, losses=None, injector=None, screens=k.pop("screens", None))
     d["cooling"][0].update(k)
     return analysis.analyze(EngineConfig.model_validate(d))
@@ -146,7 +147,7 @@ def test_where_the_gap_of_the_flat_section_comes_from(runs):
 
 def test_the_server_puts_it_beside_the_limit():
     from bsep_sim.server import compute
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d["screens"] = dict(wall_section=True)
     d["cooling"][0]["n_stations"] = 40
     d["limits"]["T_wg_max"].update(max=1170.0)
@@ -221,7 +222,7 @@ def test_public_designs_and_the_stated_shortfall_of_the_1d_wall():
         def progress(self, *a):
             pass
     for name, (_, ring) in CELLS.items():
-        c = io.load(ROOT / f"configs/{name}.yaml")
+        c = io.load(design_path(name))
         s = tier3.TASKS["wall2d"](c, {}, Ctx())["stations"][0]
         assert s["fe"]["T_wg_max"] == pytest.approx(ring, abs=1.5), name
         gap[name] = s["fe"]["T_wg_max"] - s["march"]["T_wg"]

@@ -16,6 +16,8 @@ moved:
 
 This model puts the [integral boundary layer](heat-gas-integral.md) on top of the [2-D flow field](fast-cfd.md). It shows how much the curvature of the flow changes the heat flux, mostly just after the throat.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Equations
 
 The pressure along the wall comes from the 2-D solver. With no losses at the edge of the boundary layer, it fixes the other quantities.

@@ -11,6 +11,8 @@ facts:
 
 The report writes up a finished design. It collects what the stages show into one file that opens in any browser, so you can send it to someone who does not have the software. It adds no model of its own.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <figure markdown>
 ![First page of the design report of the demo engine](../img/app/report.webp)
 <figcaption>The top of the report for the demo engine.</figcaption>

@@ -148,7 +148,7 @@ def test_chart_against_the_optimum_solved_here(eps, lf):
 
 @pytest.fixture(scope="module")
 def demo():
-    return yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
 
 
 def _run(d, **ch):
@@ -244,11 +244,11 @@ def test_engine_reports_the_effective_area_ratio_and_exports(demo, tmp_path):
     from bsep_sim import cli
     from bsep_sim.engine import io
     from bsep_sim.engine.analysis import analyze
-    r = analyze(io.load(ROOT / "configs/demo_3kN_40bar.yaml"))
+    r = analyze(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"))
     s, con = r.summary, r.contour
     slope = (con.r[-1] - con.radius(con.x_exit - 2e-3)) / 2e-3
     re_, rt = con.r[-1] * 1e3 - s["bl_delta_star_exit_mm"] * math.sqrt(1 + slope ** 2), con.r_t * 1e3 - s["bl_delta_star_throat_mm"]
     assert s["eps_effective"] == pytest.approx((re_ / rt) ** 2, rel=1e-6)
-    assert cli.main(["export", str(ROOT / "configs/demo_3kN_40bar.yaml"), "--displacement", "-o", str(tmp_path)]) == 0
+    assert cli.main(["export", str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), "--displacement", "-o", str(tmp_path)]) == 0
     rows = list(csv.DictReader(open(tmp_path / "contour.csv", encoding="utf-8")))
     assert float(rows[-1]["r_mm"]) - con.r[-1] * 1e3 == pytest.approx(s["bl_delta_star_exit_mm"] * math.sqrt(1 + slope ** 2), rel=0.02)

@@ -20,7 +20,7 @@ from bsep_sim.optimise.evaluate import Problem
 from bsep_sim.optimise.study import read_designs
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = "configs/demo_3kN_40bar.yaml"
+DEMO = "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 def spec(study, variables, objectives, constraints=(), **method):
@@ -396,7 +396,7 @@ def test_the_app_goes_on_from_a_stopped_study(tmp_path, monkeypatch):
     from bsep_sim.engine import io
     from bsep_sim.server import inputs, tier3
     monkeypatch.setattr(inputs, "RUNS", tmp_path)
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     sp = dict(variables=[dict(path="operating.of", low=1.2, high=1.8)], objectives=[dict(metric="isp_ideal_s", sense="max")], constraints=[dict(metric="mdot_kg_s", op="<=", limit=100.0)],
               method=dict(name="lhs", samples=3, seed=1), ipa_table=True, set={"cooling.0.n_stations": 20, "structures": None, "transient": None, "injector": None})
 
@@ -740,7 +740,7 @@ def test_the_present_memory_is_read():
 def test_the_page_refuses_a_study_past_its_limits(method, msg):
     from bsep_sim.engine import io
     from bsep_sim.server import inputs, tier3
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     sp = dict(variables=[dict(path="operating.of", low=1.2, high=1.8)], objectives=[dict(metric="isp_ideal_s", sense="max")], method=method)
     with pytest.raises(inputs.InputError) as e:
         tier3.optimise(cfg, dict(spec=sp), tier3.Ctx())

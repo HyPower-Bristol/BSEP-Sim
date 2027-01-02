@@ -2,6 +2,8 @@
 
 Five features of the data area were compared with an answer that their own code does not give. All five failed the first comparison. The table keeps those results beside the ones after the fix.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 Tests: `tests/test_data_checks.py`. All records are made up, except the densities of 2-propanol and the four published fires of the Bristol engine E4.
 
 | Feature | Independent answer | First result | After the fix |

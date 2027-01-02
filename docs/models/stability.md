@@ -12,6 +12,8 @@ facts:
 
 Two kinds of oscillation are screened here. **Chug** is slow, from tens to a few hundred hertz. The chamber pressure rises, the injector passes less, and a moment later the pressure falls. **Acoustic modes** are fast. The gas rings like the air in a pipe.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="chug-wenzel-szuch-double-dead-time-model"></a>
 ## Chug
 

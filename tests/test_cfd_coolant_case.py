@@ -19,7 +19,7 @@ from bsep_sim.validation import outside
 
 @pytest.fixture(scope="module")
 def engine():
-    return analyze(io.load(EXAMPLES / "demo_3kN_40bar.yaml").model_copy(update=dict(transient=None, losses=None)))
+    return analyze(io.load(EXAMPLES.parent / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_copy(update=dict(transient=None, losses=None)))
 
 
 @pytest.fixture(scope="module")

@@ -11,6 +11,8 @@ facts:
 
 A strong acceleration can turn a turbulent boundary layer back towards laminar, and the heat flux then falls below any turbulent prediction. This page compares measured convergent heat flux with a turbulent and a laminar prediction at every station.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 From the held data the answer is partly, and gradually. The measured flux moves from the turbulent towards the laminar value as the acceleration parameter K rises. Above K = 5×10⁻⁶ it lies about midway between the two. Below the published threshold of 3.3×10⁻⁶ the median flux is 13 % above the turbulent model, and above it 15 % below. The flux does not switch to laminar at that value.
 
 ## Method

@@ -12,6 +12,8 @@ facts:
 
 A real chamber has a finite area, and the exhaust stops reacting somewhere in the nozzle. This page has an option for each, and the composition of the exhaust. It adds to the [CEA layer](thermochem-cea.md). The hand calculations are in `bsep handcalc CONFIG`, group "Performance".
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Use
 
 | What | Command line | Config | App task |

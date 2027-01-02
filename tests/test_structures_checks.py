@@ -16,7 +16,7 @@ from bsep_sim.server import st_tasks, tier3
 from bsep_sim.structures import checks as ck, creep as cr, rupture as ru, survival as sv
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 def _config(**changes):
@@ -583,7 +583,7 @@ JOINT = dict(label="injector to chamber", bore=0.062, seal_diameter=0.070, bolt_
 
 def reviewed(structures=None, cooling=None, of=0.9, **top):
     """The demo engine with the IN718 table that has a reduction of area, 3 fires of 5 s, at a mixture ratio where the wall stays in every table."""
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(transient=None, losses=None, injector=None, liner="IN718", **top)
     d["operating"]["of"] = of
     d["cooling"][0].update(n_stations=40, **(cooling or {}))

@@ -14,6 +14,8 @@ moved:
 
 Gas passing a curved throat does not all reach the speed of sound on the same plane, and a thin layer at the wall moves slowly. Less mass flows than 1-D theory says. The discharge coefficient \(C_d\) is the ratio of the two. It has a part from the curvature and a part from the boundary layer.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <figure markdown>
 ![Discharge coefficient against wall curvature with the measured points](../img/figures/discharge.svg){.diagram}
 <figcaption>The model at γ = 1.4 against measurements, with the accuracy stated by their authors.</figcaption>

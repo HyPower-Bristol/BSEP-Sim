@@ -11,6 +11,8 @@ facts:
 
 The [what-if sensitivity](sensitivity-presets.md#sensitivity) moves one input at a time. This one moves every input that has a [range with a source](sensitivity-presets.md#stated-ranges) at the same time, so it also shows effects that depend on another input.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ```bash
 bsep global-sensitivity configs/demo_3kN_40bar.yaml --stations 40
 bsep global-sensitivity configs/demo_3kN_40bar.yaml --method sobol -n 128 --stations 40

@@ -12,6 +12,8 @@ moved:
 
 The script works out swirl elements, the chug screen and the feed pressures a second time. It uses nothing from the software. The chug screen follows [@szuch1965analysis]. Both take the same demo engine, the same ideal c\* and the same densities.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ```bash
 python tools/injector_checks_handcalc.py
 ```

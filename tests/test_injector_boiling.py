@@ -14,6 +14,7 @@ from bsep_sim.engine.config import EngineConfig
 from bsep_sim.injector import boiling as B, design, n2o as I
 from bsep_sim.injector.plain_orifice import size_orifice
 from bsep_sim.props import n2o
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 T = 293.15
@@ -23,7 +24,7 @@ FACE = dict(injector=dict(type="showerhead", n_elements=6, element=CD), orifice_
 
 
 def engine(name, change=None, cooled=False, **operating):
-    d = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     for k in ("structures", "transient", "losses") + (() if cooled else ("cooling",)):
         d.pop(k, None)
     d["operating"].update(operating)

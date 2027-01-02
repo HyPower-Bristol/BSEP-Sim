@@ -12,6 +12,8 @@ facts:
 
 The coolant enters the jacket at one end and is followed station by station to the other. At each station the model finds the wall temperature at which the heat arriving from the gas equals the heat crossing the liner and the heat taken by the coolant. The coolant then moves on, warmer and at lower pressure.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <figure class="plot" markdown>
 ![Hot-wall, coolant-side wall and coolant temperature along the demo engine](../img/figures/regen-demo.svg){.diagram}
 <figcaption>The march on the demo engine, <code>configs/demo_3kN_40bar.yaml</code>. The coolant enters at the nozzle exit, on the right, and leaves at the injector. These temperatures are UNVALIDATED.</figcaption>

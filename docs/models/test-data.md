@@ -10,7 +10,7 @@ no_source: "the page describes a file format"
 ---
 # Test data from any logger
 
-A text file or an Excel workbook of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The files of the AEL stands have their own reader, see [test day](test-day.md).
+A text file or an Excel workbook of any data logger, read through a channel map: SI time series, the steady window, event times, reduced results and an export that says where they came from. The `.h5` files of the AEL stands are read the same way: each channel is a column with its own unit, and all are put on the clock of the chamber pressure.
 
 Code in `bsep_sim`: `data/daq.py` (map, reading, window, events, results), `data/sheet.py` (workbooks), `data/overlay.py` (the prediction over the record), `data/export.py` (CSV and workbook), `data/example_log.py` (the made-up record), CLI `bsep testdata`, server tasks in `server/testdata_tasks.py`, page T9 Test data in Test mode.
 
@@ -51,9 +51,10 @@ other:
 | Gauge pressure | needs the ambient pressure of the day. None is assumed |
 | Volume flow | L/s, L/min, m3/h or US gal/min, with the density of the liquid at the meter |
 | `tare` | takes off the mean over `tare_window`, a time before the fire. For a pressure it takes off the gauge reading |
+| Thermocouple | `x` is its position from the throat in m, negative towards the injector. `coolant: true` says that its tip is in the coolant and not in the wall |
 | Decimal comma | `decimal: ","` |
 
-The proposed map goes by the headers only. Nothing is guessed when the file is read.
+The proposed map goes by the headers only, and for an AEL file by the usual channels of its stand. Nothing is guessed when the file is read.
 
 | In the file | What happens |
 |---|---|
@@ -118,6 +119,18 @@ bsep testdata fire.csv --map map.yaml --p-amb 1.002 --compare my_engine.hardware
 
 This writes `overlay.csv` with measured and predicted side by side at every sample, and `overlay.png`.
 
+There are three ways to predict it. The page starts with the first.
+
+| From | What it does |
+|---|---|
+| The flows, moment by moment (`--follow flows`) | 24 to 30 moments from ignition to shutdown, closer together where the flows change. Each takes the two flows and the temperatures measured then and gives chamber pressure, thrust and the pressures before the injector and at the stand |
+| The delivery pressures, moment by moment (`--follow pressures`) | the same from the two measured delivery pressures, so the flows are predicted too |
+| The steady means and planned valve times | one steady point and the [transient](transient-regen.md) with the usual times of the valves, see below |
+
+Moment by moment, each moment is a settled engine, because the gas answers in milliseconds. The metal does not, so coolant and wall temperatures come from the transient of the jacket on the same course of flows. A thermocouple in the map is compared at its position: a coolant thermocouple (`coolant: true`) with the coolant there, a wall thermocouple with the outer wall of the jacket. When the engine lights, and how the chamber and the injector fill, are not predicted: the ignition is taken from the record. Moments below 10 % of the steady flow, or outside the range of the models, stay empty and are named. Farthest apart is then counted from ignition to shutdown. UNVALIDATED.
+
+The third way:
+
 | Part | What it takes |
 |---|---|
 | Given to the prediction | the measured flows, temperatures and ambient pressure, and the burn time of the record |
@@ -128,7 +141,7 @@ This writes `overlay.csv` with measured and predicted side by side at every samp
 
 The table gives the miss of each mean and how far the predicted trace and a moving mean of the record are apart at most within the window. It also gives the time from 10 to 90 % of the pressure rise in both. The start-up is UNVALIDATED.
 
-`tests/test_data_overlay.py` writes a record from a predicted fire, starts it at another time and makes one channel 5 % too high. The clock, the 5 % and no other miss come back.
+`tests/test_data_overlay.py` writes a record from a predicted fire, starts it at another time and makes one channel 5 % too high. The clock, the 5 % and no other miss come back. It also writes a stand file of a fire that is throttled down half way and follows it from the flows and from the pressures.
 
 <a id="export"></a>
 ## Export

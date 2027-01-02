@@ -15,7 +15,7 @@ from bsep_sim.heat import regen
 from bsep_sim.thermochem import expansion
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 def demo(**top):

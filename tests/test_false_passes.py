@@ -18,7 +18,7 @@ from bsep_sim.report import document as D
 from bsep_sim.report.collect import LEFT_OUT, ReportData
 from bsep_sim.server import compute
 
-DEMO, SMALL = "configs/demo_3kN_40bar.yaml", "configs/example_1kN_50bar.yaml"
+DEMO, SMALL = "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml"
 ALSI = "AlSi10Mg_LPBF_asbuilt_0deg"             # no strength limit and no melting temperature held
 UNCOOLED = dict(cooling=None, structures=None, deposit=None, gas_side=None, transient=None, losses=None, limits=None)
 
@@ -1106,12 +1106,12 @@ def test_two_circuits_over_the_same_wall_are_not_checked(capsys):
     assert double_wall(two(("injector", "exit"), (-0.05, -0.02)), con) == [(-0.05, -0.02)]
 
 
-@pytest.mark.parametrize("path", [DEMO, "configs/example_3kN_40bar_injector_cad.yaml"])
+@pytest.mark.parametrize("path", ["configs/demo_3kN_40bar.yaml", "configs/example_3kN_40bar_injector_cad.yaml"])
 def test_the_demo_holds_its_supply_with_margin(path):
     """72 bar(g) covers the supply of 72 bar absolute at any pressure outside. The weakest printed condition held still has margin."""
     c = io.load(path)
     assert c.structures.meop_g == c.feed.p_fuel_delivery == 72e5 and c.structures.relief_g is None
-    for printed, proof, burst in (("wrought", 3.67, 2.22), ("lpbf_ST_Li2024", 1.30, 1.11)):
+    for printed, proof, burst in (("wrought", 3.66, 2.26), ("lpbf_ST_Li2024", 1.30, 1.13)):
         d = c.model_copy(update=dict(structures=c.structures.model_copy(update=dict(printed=printed))))
         res, rows = table(d)
         assert (res.summary["surv_min_MS_proof"], res.summary["surv_min_MS_burst"]) == pytest.approx((proof, burst), abs=0.01)

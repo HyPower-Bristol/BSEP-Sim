@@ -12,6 +12,8 @@ facts:
 
 The injector face sees hot gas on one side and fuel on the other. This model gives a range for the heat flux on it and the steady temperature of the plate between the fuel gallery and the chamber.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 An engine outside the pressure range of the data gets a flag that says so. No face temperature of a LOx and alcohol engine is held. The hand calculations are in `bsep handcalc CONFIG`, group "Injector face".
 
 ## Use

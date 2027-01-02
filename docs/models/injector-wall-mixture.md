@@ -16,6 +16,8 @@ moved:
 
 The [cooling march](regen-cooling.md) assumes that all the gas is mixed. In a real chamber the gas beside the wall comes from the outer elements. If those get more fuel, that gas is colder and the wall is cooler. This model estimates by how much.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="the-model"></a>
 ## Equations
 

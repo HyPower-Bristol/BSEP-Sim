@@ -80,7 +80,7 @@ def test_the_least_static_margin_counts_lift_off():
 def test_an_engine_without_a_jacket_has_a_line_budget():
     """By hand: each side asks for Pc, its injector and its orifice."""
     from bsep_sim.feed.example import EXAMPLE
-    cfg = io.load(ROOT / "configs" / "demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     bare = cfg.model_copy(update=dict(cooling=None, structures=None, transient=None, losses=None, screens=None))
     d = tier3.run_task("feed_system", EngineConfig(**dict(bare.model_dump(mode="json"), feed_system=EXAMPLE)), {})
     f, pc = cfg.feed, cfg.operating.pc
@@ -90,14 +90,14 @@ def test_an_engine_without_a_jacket_has_a_line_budget():
 
 def test_the_largest_gap_of_the_wall_cell_is_over_the_rib():
     """The 149 K at the injector end of the demo: the FE wall is hotter than the cooling run over the 5.4 mm rib and cooler over the channel."""
-    s = tier3.run_task("wall2d", io.load(ROOT / "configs" / "demo_3kN_40bar.yaml"), {"x_mm": [-400.0]})["stations"][0]
+    s = tier3.run_task("wall2d", io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"), {"x_mm": [-400.0]})["stations"][0]
     fe, march = s["fe"], s["march"]["T_wg"]
     assert s["rib_mm"] > 5 and fe["T_wg_at_rib"] == pytest.approx(fe["T_wg_max"]) and fe["T_wg_max"] - march > 100 > 0 > fe["T_wg_at_channel"] - march
 
 
 def test_the_wall_cell_gives_no_strength_outside_the_data():
     """The stress fields of the cell on the methane engine, whose wall passes the end of the strength table."""
-    m = tier3.run_task("wall2d", io.load(ROOT / "configs" / "example_2kN_30bar_lox_methane.yaml"), {})["stations"][0]["mesh"]
+    m = tier3.run_task("wall2d", io.load(ROOT / "tests/data/designs-before-alpha-2" / "example_2kN_30bar_lox_methane.yaml"), {})["stations"][0]["mesh"]
     T, vm, hoop, axial, use = (np.array(m[k], float) for k in ("T", "vm_MPa", "hoop_MPa", "axial_MPa", "use"))
     assert np.isnan(use).any() and T[np.isnan(use)].min() > T[~np.isnan(use)].max() > 1200
     assert (np.nanmin(use) > 0) and np.isfinite(np.stack([vm, hoop, axial])).all() and hoop.min() < 0 < hoop.max()

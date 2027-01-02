@@ -12,6 +12,8 @@ facts:
 
 How much of its rupture life the hot face uses in the needed fires, the larger of `structures.n_fires` and `required_cycles`, of `structures.burn_time` seconds at the steady wall temperature. The stress is held at yield, which is an upper bound: thermal stress relaxes within a fire.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="the-relations"></a>
 ## The relations
 

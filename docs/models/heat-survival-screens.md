@@ -12,6 +12,8 @@ facts:
 
 Four optional checks sit on top of the [cooling march](regen-cooling.md). Switching them on changes no other result, apart from the coating, which is part of the wall.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="h09-one-blocked-partly-blocked-or-rougher-channel"></a>
 ## One blocked or rough channel
 

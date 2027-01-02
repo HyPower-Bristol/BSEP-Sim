@@ -59,11 +59,11 @@ The pressure drop is the main choice on this stage. A higher drop makes the engi
 
 | Δp/p<sub>c</sub>, both sides | Chug gain sum | Spare fuel pressure | Spare LOx pressure |
 |---|---:|---:|---:|
-| 0.10 | 5.00 | 19.1 bar | 28.0 bar |
-| 0.15 | 3.33 | 17.1 bar | 26.0 bar |
-| **0.20** | **2.50** | **15.1 bar** | **24.0 bar** |
-| 0.30 | 1.67 | 11.1 bar | 20.0 bar |
-| 0.50 | 1.00 | 3.1 bar | 12.0 bar |
+| 0.10 | 5.15 | 16.2 bar | 28.0 bar |
+| 0.15 | 3.43 | 14.3 bar | 26.0 bar |
+| **0.20** | **2.57** | **12.3 bar** | **24.0 bar** |
+| 0.30 | 1.72 | 8.3 bar | 20.0 bar |
+| 0.50 | 1.03 | 0.3 bar | 12.0 bar |
 
 These are for the demo engine. The hot-wall temperature does not change.
 
@@ -71,10 +71,10 @@ These are for the demo engine. The hot-wall temperature does not change.
 
 | Elements | LOx nozzle radius | LOx inlet radius | Fuel nozzle radius | Fuel inlet radius | LOx film |
 |---:|---:|---:|---:|---:|---:|
-| 4 | 2.85 mm | 1.08 mm | 4.02 mm | 0.91 mm | 0.63 mm |
-| **6** | **2.33 mm** | **0.88 mm** | **3.38 mm** | **0.74 mm** | **0.51 mm** |
-| 8 | 2.01 mm | 0.76 mm | 3.00 mm | 0.64 mm | 0.45 mm |
-| 12 | 1.64 mm | 0.62 mm | 2.55 mm | 0.52 mm | 0.36 mm |
+| 4 | 2.85 mm | 1.08 mm | 4.06 mm | 0.98 mm | 0.63 mm |
+| **6** | **2.32 mm** | **0.88 mm** | **3.41 mm** | **0.80 mm** | **0.51 mm** |
+| 8 | 2.01 mm | 0.76 mm | 3.03 mm | 0.69 mm | 0.44 mm |
+| 12 | 1.64 mm | 0.62 mm | 2.57 mm | 0.56 mm | 0.36 mm |
 
 Thinner films break into smaller drops. Smaller holes are harder to make and easier to block. The software has no usable model of how much the c\* efficiency gains, because its [efficiency model failed](../models/injector-cstar-model.md) against a fired engine. **Element count** on this stage makes the same table for your own design.
 
@@ -93,13 +93,13 @@ Thinner films break into smaller drops. Smaller holes are harder to make and eas
 | Outer air core minus the LOx post | clearance between the post and the inside of the fuel film. It must be positive |
 | Fuel and LOx pressure | pressure needed just upstream of the injector |
 
-**Fuel T** is the temperature at which the coolant leaves the jacket. The demo engine injects IPA at 404 K, where its density is 673 kg/m³. Water tests at room temperature do not cover that state.
+**Fuel T** is the temperature at which the coolant leaves the jacket. The demo engine injects IPA at 368 K, where its density is 718 kg/m³. Water tests at room temperature do not cover that state.
 
 ### How far to trust the sizes
 
 The discharge coefficient was too high for every element tested with water. The error was 6 to 27 %. A real element then passes less flow than the drawing says, or needs more pressure for the same flow.
 
-**Held cold-flow residual** on the spray card applies those errors to your design. With the largest one the demo engine needs 12.9 bar across the injector in place of 8.0 bar, and spare fuel pressure falls from 15.1 to 10.2 bar.
+**Held cold-flow residual** on the spray card applies those errors to your design. With the largest one the demo engine needs 12.9 bar across the injector in place of 8.0 bar, and spare fuel pressure falls from 12.3 to 7.3 bar.
 
 The cone angle in the table comes from the free-surface formula. It over-predicted the visible cone by 18 to 36°. The exit-angle formula came within 7.2° and was chosen after those data had been seen. The table of elements has both: **Cone at exit** is the one drawn, **Free surface** the one of the formula. [Swirl elements](../models/injector-swirl.md) gives both.
 
@@ -131,7 +131,7 @@ The full feed pressure acts on the plate and the dome in a leak test, or when th
 
 ### Gas at the wall
 
-If the outer elements get more fuel, the gas beside the wall is colder. **Gas at the wall** estimates how much the wall gains. On the demo engine, 1.2 times the fuel in the outer five elements lowers the peak from 1,163 to 1,133 K. The estimate has been far off in one published test, so do not count on it. See [Gas at the wall](../models/injector-wall-mixture.md).
+If the outer elements get more fuel, the gas beside the wall is colder. **Gas at the wall** estimates how much the wall gains. On the demo engine, 1.2 times the fuel in the outer five elements lowers the peak from 981 to 948 K. The estimate has been far off in one published test, so do not count on it. See [Gas at the wall](../models/injector-wall-mixture.md).
 
 ### Is the efficiency realistic?
 
@@ -175,7 +175,7 @@ Flow each circuit separately and record the flow at several pressures. **Cold fl
 
 This is a warning about something the software cannot settle, because the delay is not known.
 
-- Raise Δp/p<sub>c</sub>, on the LOx side first. The LOx side contributes 2.27 of the 2.50 on the demo engine.
+- Raise Δp/p<sub>c</sub>, on the LOx side first. The LOx side contributes 2.54 of the 2.57 on the demo engine.
 - If the feed system cannot give more pressure, plan the first fire with a fast pressure sensor and an abort on low-frequency oscillation.
 
 ### The fuel core is inside the LOx post
@@ -186,10 +186,10 @@ The stage reports that the outer air core lies inside the scaled LOx post. The f
 |---|---:|
 | None | 0.07 mm |
 | LOx post wall 0.3 mm | 0.04 mm |
-| LOx post wall 0.8 mm | 0.12 mm |
-| LOx inlet radius ratio 0.7 | −0.08 mm, reported |
-| LOx inlet radius ratio 1.3 | 0.15 mm |
-| Fuel inlet radius ratio 0.7 | 0.37 mm |
+| LOx post wall 0.8 mm | 0.11 mm |
+| LOx inlet radius ratio 0.7 | −0.08 mm, reported, and the fuel inlets cut into the post |
+| LOx inlet radius ratio 1.3 | 0.14 mm |
+| Fuel inlet radius ratio 0.7 | 0.35 mm |
 | Fuel inlet radius ratio 1.3 | −0.01 mm, reported |
 
 Raise the LOx inlet radius ratio or lower the fuel one to gain clearance.
@@ -200,12 +200,12 @@ The holes that feed the fuel swirler have to pass outside the LOx post. With a f
 
 | Fuel inlet radius ratio | Inlets to post | Fuel core to post |
 |---:|---:|---:|
-| 1 | −0.10 mm, fails | 0.12 mm |
-| 1.05 | 0.03 mm | 0.10 mm |
-| **1.1** | **0.15 mm** | **0.07 mm** |
-| 1.2 | 0.41 mm | 0.03 mm |
+| 1 | −0.13 mm, fails | 0.11 mm |
+| 1.05 | 0.00 mm | 0.09 mm |
+| **1.1** | **0.13 mm** | **0.07 mm** |
+| 1.2 | 0.39 mm | 0.03 mm |
 
-The demo engine uses 1.1, which leaves a little of both. The pressure drop, the flow and the predicted water flow stay the same. The 0.07 mm is thin for a printed part, whose errors can be larger, so measure the parts and flow one element with water before you rely on it. A thinner post wall moves the inlets clear at a smaller ratio.
+The demo engine uses 1.1, which leaves a little of both. The pressure drop, the flow and the predicted water flow stay the same. The 0.07 mm is thin for a printed part, whose errors can be larger, so measure the parts and flow one element with water before you rely on it. A thicker post wall gives more room on both. At 0.8 mm and a ratio of 1.1 the inlets clear the post by 0.21 mm and the fuel core by 0.11 mm.
 
 ### Not enough feed pressure
 

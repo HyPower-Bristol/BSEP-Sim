@@ -11,12 +11,13 @@ import yaml
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.structures import cyclic as cy
 from bsep_sim.structures import three_fires as tf
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def demo(**change):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path("demo_3kN_40bar").read_text(encoding="utf-8"))
     d.update(change)
     return EngineConfig.model_validate(d)
 

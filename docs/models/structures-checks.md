@@ -12,6 +12,8 @@ facts:
 
 It runs with every cooled design that has a `structures` block, in `bsep checks CONFIG`, the server task `survival` and the Structure page.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="what-is-checked"></a>
 ## What is checked
 

@@ -15,6 +15,8 @@ moved:
 
 The flight model carries an engine and an airframe from the launch rail to apogee and back to the ground. It follows the mass, balance and turning of the rocket as the tanks empty.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="1-atmosphere-atmospherepy"></a>
 ## Atmosphere
 

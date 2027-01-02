@@ -51,7 +51,7 @@ def engines():
 
 def hot(name="demo_3kN_40bar", temps=(293.15, 350.0, 400.0, 450.0, 470.0, 480.0, 500.0), **op):
     from bsep_sim.engine import io
-    c = io.load(ROOT / f"configs/{name}.yaml")
+    c = io.load(ROOT / f"tests/data/designs-before-alpha-2/{name}.yaml")
     out = [HEAD.format("Fuel")]
     for T in temps:
         b = run(c, fuel_T=T, fuel_p="injector", **op)

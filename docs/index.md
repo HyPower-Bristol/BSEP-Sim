@@ -18,7 +18,7 @@ It is free software from BristolSEDS Experimental Propulsion. It runs on your ow
 </div>
 <figure markdown>
 ![BSEP-Sim with the demo engine cut open in 3-D and coloured by wall temperature](img/app/home.webp)
-<figcaption>The demo engine on the Cooling stage, cut open and coloured by wall temperature. The peak is about 1,164 K against a limit of 1,255 K.</figcaption>
+<figcaption>The demo engine on the Cooling stage, cut open and coloured by wall temperature. The peak is about 981 K against a limit of 1,255 K.</figcaption>
 </figure>
 </div>
 
@@ -108,18 +108,34 @@ The most important result for a cooled engine is that the cooling model over-pre
 <a id="starting-example"></a>
 ## The demo engine
 
-The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engine on LOx and IPA. No team is building it. The values below come from `bsep run configs/demo_3kN_40bar.yaml`. The run ends with `FAILED: Shakedown, thermal and pressure stress`, a result of this engine: its wall yields at every fire.
+The examples in this wiki use `configs/demo_3kN_40bar.yaml`, a made-up 3 kN engine on LOx and IPA. No team is building it. The values below come from `bsep run configs/demo_3kN_40bar.yaml`. The run ends with exit code 0. No check that was made fails, and the checks that were not made or need a decision are listed.
 
 | Quantity | Value |
 |---|---|
-| Chamber pressure and mixture ratio | 40 bar, 1.2 |
-| Thrust at sea level | 2,933 N delivered, 3,000 N ideal |
-| Specific impulse at sea level | 226.0 s delivered, 248.5 s ideal |
-| Propellant flow | 0.602 kg/s IPA and 0.722 kg/s LOx |
+| Chamber pressure and mixture ratio | 40 bar, 1.0 |
+| Thrust at sea level | 2,938 N delivered, 3,000 N ideal |
+| Specific impulse at sea level | 208.5 s delivered, 228.9 s ideal |
+| Propellant flow | 0.718 kg/s IPA and 0.718 kg/s LOx |
 | Throat diameter and area ratio | 25.2 mm, 6 |
 | Cooling | 24 helical channels, IPA flowing from the exit to the injector |
-| Peak hot-wall temperature | 1,163 K with an assumed 25 µm silica layer. UNVALIDATED |
-| Coolant outlet temperature | 404 K |
+| Peak hot-wall temperature | 981 K with an assumed 25 µm silica layer. UNVALIDATED |
+| Coolant outlet temperature | 368 K |
+
+### The demo engine before alpha 2
+
+Up to version 0.1.0-alpha.1 the demo ran at a mixture ratio of 1.2. Its hot wall yielded in every fire, so the shakedown check failed. It now burns more fuel, which cools the gas and sends more coolant through the jacket. That costs specific impulse.
+
+| Quantity | Before | Now |
+|---|---:|---:|
+| Mixture ratio | 1.2 | 1.0 |
+| Shakedown (at most 1) | 1.72 | 0.91 |
+| Hottest wall, 2-D section | 1,191 K | 1,005 K |
+| Coolant outlet temperature | 404 K | 368 K |
+| Jacket pressure drop | 7.4 bar | 10.2 bar |
+| Specific impulse at sea level, delivered | 226.0 s | 208.5 s |
+| Propellant flow, IPA and LOx | 0.602 and 0.722 kg/s | 0.718 and 0.718 kg/s |
+
+Comparisons with other programs, recorded CFD runs and many worked numbers in Theory and Verification were made with the old design. Those pages say so. To repeat them, use the file in `tests/data/designs-before-alpha-2/`, which also holds the four other LOx examples that changed.
 
 <a id="where-to-find-things"></a>
 <a id="how-to-read-the-pages"></a>

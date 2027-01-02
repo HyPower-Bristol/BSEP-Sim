@@ -91,7 +91,7 @@ An extended Kalman filter with a backward pass. Oxidiser flow, fuel flow and c\*
 | Pairs from 1 mm to 0.005 mm apart, noise 0.1 to 5 K | each is within 3 % or refused |
 | Insulated slab, thermocouple on the back, exact series | 1 % |
 | Round wall with a coolant at rest, by the logarithm formula | 0.3 % |
-| IN718 with \(k(T)\) and \(c_p(T)\), readings from the start-up model of the jacket | flux 1 %, hot wall 8 K |
+| IN718 with \(k(T)\) and \(c_p(T)\), readings from the start-up model of the jacket, demo engine before alpha 2 | flux 1 %, hot wall 8 K. On the cooler demo engine of now the flux reads 1.0 % low without noise |
 | Junction of 50 ms | error in the rise under 6 % with the time constant, over 15 % without |
 | The flux at the calmest moment, by hand from the gradient or the warming rate | 2 to 3 %, shown with each result |
 | Filter, known flows and efficiency | the truth is inside the band for more than 80 % of the time |

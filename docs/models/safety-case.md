@@ -9,6 +9,8 @@ facts:
 ---
 # Safety case page
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 !!! warning "This page gives no approval"
     It lists what the software checked on a design, what failed and what is not checked, for a review by people who know the hardware. It has no signature field, no score and no verdict on the design. A page without a failed row does not say that the engine may be built, pressurised or fired.
 

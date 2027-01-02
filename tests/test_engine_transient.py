@@ -14,7 +14,7 @@ from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig, Manifold, Transient
 from bsep_sim.materials import liner
 
-DEMO = "configs/demo_3kN_40bar.yaml"
+DEMO = "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 SUMMARY_KEYS = {"t_Twg95_s", "Twg_peak_K", "Twg_steady_K", "Twg_overshoot_K", "t_Tout95_s", "Tout_steady_K",
                 "closeout_mismatch_peak_K", "closeout_mismatch_steady_K", "superheat_time_s", "bulk_boiling_t_s",
                 "post_cutoff_Twc_max_K", "post_cutoff_Tb_max_K"}

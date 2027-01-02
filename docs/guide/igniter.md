@@ -36,13 +36,13 @@ The demo torch burns 18 g/s of oxygen and IPA at 10 bar and has a 4.76 mm throat
 
 ## Check it against the engine
 
-**Heat and flow** compares the torch with the engine flow. The demo torch gives 27 kW and is 1.4 % of the engine flow. The page lists two published igniters that lit an engine, at 0.15 to 0.40 % and at 1.6 to 2.3 %. No published rule for the smallest torch was found, so the page gives no pass. **Set the flow of the published torch** raises a smaller torch to 1.6 %.
+**Heat and flow** compares the torch with the engine flow. The demo torch gives 27 kW and is 1.3 % of the engine flow. The page lists two published igniters that lit an engine, at 0.15 to 0.40 % and at 1.6 to 2.3 %. No published rule for the smallest torch was found, so the page gives no pass. **Set the flow of the published torch** raises a smaller torch to 1.6 %.
 
-On **Late ignition**, enter the time from both propellants in the chamber to the flame under **Delay to burning**. The demo torch takes 0.6 ms, which is made up. With 10 ms the demo engine collects 13.2 g, which gives about 336 bar if it all burnt at once. A delay of 1.16 ms keeps that pressure at the 40 bar of the chamber at full flow. More flows into an empty chamber, so run the start as well.
+On **Late ignition**, enter the time from both propellants in the chamber to the flame under **Delay to burning**. The demo torch takes 0.6 ms, which is made up. With 10 ms the demo engine collects 14.4 g, which gives about 323 bar if it all burnt at once. A delay of 1.21 ms keeps that pressure at the 40 bar of the chamber at full flow. More flows into an empty chamber, so run the start as well.
 
 ## Time the start
 
-**Run the start** uses the valves of the [Feed stage](feed.md) and gives the time of each event, with a bar for the time each one is on. The checks fail when the igniter is late, stops before the engine lights, or is still on when the engine pressure can push gas back into it. Shut or purge a torch that runs below the chamber pressure. The demo torch runs at 10 bar, so its start keeps this flag: the engine passes 5.6 bar 0.5 ms after it lights, which is too short a time to shut a torch valve. The demo valves bring both propellants in within 1 ms, and the start has no hard start.
+**Run the start** uses the valves of the [Feed stage](feed.md) and gives the time of each event, with a bar for the time each one is on. The checks fail when the igniter is late, stops before the engine lights, or is still on when the engine pressure can push gas back into it. Shut or purge a torch that runs below the chamber pressure. The demo torch runs at 10 bar, so its start keeps this flag: the engine passes 5.6 bar 0.8 ms after it lights, which is too short a time to shut a torch valve. The demo valves bring both propellants in within 1 ms, and the start has no hard start.
 
 ```bash
 bsep igniter configs/demo_3kN_40bar.yaml --example --start --feed-example     # exit code 3: the made-up delay of 10 ms can give a hard start

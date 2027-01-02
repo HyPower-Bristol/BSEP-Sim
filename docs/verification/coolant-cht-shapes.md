@@ -4,6 +4,8 @@ search:
 ---
 # Channel shapes
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 !!! warning "Withdrawn"
     The CFD of different channel shapes had the same faults as the [coolant heat transfer CFD](coolant-cht.md) and should not be used.
 

@@ -21,6 +21,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: 'Ranges', run: '__ranges()' }])
   .concat(STAGES.map(s => ({ id: 'Branches ' + s, run: `__branches(['${s}'])` })))
   .concat(['n2o', 'methane', 'lox_cooled', 'uncooled'].flatMap(e => ['combustion', 'material', 'cooling', 'structure', 'injector', 'make'].map(s => ({ id: `Branches ${s} on ${e}`, run: `__branches(['${s}'], '${e}')` }))))
+  .concat([{ id: 'Branches feed on gas_side', run: `__branches(['feed'], 'gas_side')` }])      // neither jacket nor injector yet
   .concat(['', 'n2o', 'uncooled'].map(e => ({ id: 'Vehicle' + (e && ' on ' + e), run: `__vehicle('${e}')` })))
   .concat([{ id: 'Links', run: '__links()' }])
   .concat([{ id: 'Access', run: '__access()' }])
@@ -31,7 +32,7 @@ const JOBS = STAGES.flatMap(s => Array.from({ length: PARTS[s] || 1 }, (_, i) =>
   .concat([{ id: '3-D sector', run: '__sector()' }])
   .concat([0, 1, 2].map(i => ({ id: 'Injector cards', run: `__injector(${i})` })))
   .concat([['menus 1-3', STAGES.slice(0, 3)], ['menus 4-6', STAGES.slice(3, 6)], ['menus 7-11', STAGES.slice(6)]].map(([id, s]) => ({ id, run: `__menus(${JSON.stringify(s)})` })))
-  .filter(j => (!only.length || only.includes(j.id)) && !(process.argv.includes('--demo') && / on (n2o|methane|lox_cooled|uncooled)$/.test(j.id)));      // --demo leaves out the other engines
+  .filter(j => (!only.length || only.includes(j.id)) && !(process.argv.includes('--demo') && / on (n2o|methane|lox_cooled|uncooled|gas_side)$/.test(j.id)));      // --demo leaves out the other engines
 
 (async () => {
   const browser = await chromium.launch(), t0 = Date.now(), out = { inputs: {}, pages: [], menus: [], faults: [] }, queue = JOBS.slice();

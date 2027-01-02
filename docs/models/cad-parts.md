@@ -356,7 +356,7 @@ The CAD parts are still made by PicoGK and are the ones to print. These differ i
 
 The solid engine also has its own flange outline and root radii. It does not read `body.scallop` or `body.fillet`. None of the decorative shapes is strength checked (NOT CHECKED), and the solid has not been compared with a printed part or another CAD model.
 
-`configs/showcase_4kN.yaml` is a made-up design that uses most of these. Its strength checks use data for extruded, not printed, GRCop-84, and its hot wall yields at each firing. Six of its engravings are outside the print limits.
+`configs/showcase_4kN.yaml` is a made-up design that uses most of these. Its liner is wrought CuCrZr, solution annealed and aged, and burns at a mixture ratio of 0.85 so that its hot wall stays elastic from fire to fire. The six engravings on the CAD parts are inside the print limits. Four more are drawn in the full render only, and the CAD check reads NOT CHECKED for them. No printed part of it has been measured.
 
 ## Fuel outlet
 

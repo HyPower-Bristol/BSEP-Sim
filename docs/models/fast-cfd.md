@@ -15,6 +15,8 @@ moved:
 
 The one-dimensional model gives one Mach number at each station. The real flow is curved, so it is faster at the wall than on the axis just after the throat. This solver works out that field in about ten seconds.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <figure markdown>
 ![Mach number in the chamber and nozzle of the demo engine, in bands](../img/figures/mach.svg){.diagram}
 <figcaption>Mach number in the demo engine. The line where it reaches 1 is curved, and the flow at the exit is not uniform.</figcaption>

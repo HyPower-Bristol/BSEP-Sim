@@ -27,7 +27,7 @@
   const M = C.supplyCard = {
     html: () => card('sec-supply', 'supply-losses', 'Fittings, manifolds and turns', 'losses between the delivery point and the chamber', '<div id="supIn"></div>'),
     draw(all) {
-      const b = q('#supIn'), f = T1() && T1().feed, a = document.activeElement; if (!b || !f || !f.fuel) return;
+      const b = q('#supIn'), f = T1() && T1().feed, a = document.activeElement; if (!b || !T1()) return; if (!f || !f.fuel) { b.innerHTML = '<div class="hint">Enter the injector first. These losses are added to the pressure that it needs.</div>'; return; }
       if (!all && a && a.closest('#supIn') && a.tagName === 'INPUT') {      /* someone is typing: only the results change */
         SIDES().forEach(([s]) => { const bud = C.supplyBudget(s); f[s].parts.forEach(([k]) => { const c = q('#supIn [data-supdp="' + s + '.' + k + '"]'), r = bud && bud.rows.find(x => x.key === k); if (c) c.textContent = drop(r); }); }); return;
       }

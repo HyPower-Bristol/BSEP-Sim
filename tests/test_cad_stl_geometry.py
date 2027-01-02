@@ -12,7 +12,7 @@ pytest.importorskip("trimesh")
 from bsep_sim.cad import stl_geometry as G, surfaces  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 def sector(r0, r1, half, z, twist, m=12):

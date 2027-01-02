@@ -16,6 +16,8 @@ moved:
 
 The [cooling march](regen-cooling.md) gives a steady state. This model follows the same wall through time. It answers three questions.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 - How long must a fire last before a temperature reading is steady?
 - Does the wall get hotter than its steady value while the engine starts?
 - Does the fuel left in the jacket boil after the engine stops?

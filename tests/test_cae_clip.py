@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIPS, DATA = ROOT / "bsep_sim/web/cae/js/clips.js", ROOT / "data/verification/plume_startup"
@@ -26,7 +27,7 @@ def test_the_stored_runs_are_of_the_engine_the_page_compares_with():
     demo = node("console.log(JSON.stringify(K.DEMO))")
     m, ring = (json.loads(gzip.decompress((DATA / f"{n}.json.gz").read_bytes())) for n in ("demo", "manifold"))
     assert demo["pc"] == m["gas"]["p0"] and demo["channels"] == ring["channels"]
-    op = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))["operating"]
+    op = yaml.safe_load(design_path("demo_3kN_40bar").read_text(encoding="utf-8"))["operating"]   # the runs are of the demo before alpha 2
     assert demo["of"] == op["of"]
     assert demo["d_exit"] == pytest.approx(m["d_exit"], rel=1e-4) and demo["x_exit"] == pytest.approx(m["x_exit"], rel=1e-4)
 

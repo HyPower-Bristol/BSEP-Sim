@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from bsep_sim.engine import analysis, io  # noqa: E402
 from bsep_sim.structures import allowables as al, cyclic as cy, life as lf, station as stn  # noqa: E402
 
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 OUT = ROOT / "data/verification"
 RISE, STRESS, STRAIN, LIFE, STRENGTH = 0.10, 0.25, 0.30, 2.0, 0.10          # limits of the page
 RA = 20.0                                                                # reduction of area of wrought IN718 at 1500 F, percent (allowables wrought_SM_T19)

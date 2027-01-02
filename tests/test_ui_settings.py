@@ -9,12 +9,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from bsep_sim.engine import analysis as an
+from bsep_sim.engine import analysis as an, io
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.optimise.macros import apply_macros
 from bsep_sim.optimise.sweeps import sweep
 from bsep_sim.server import store, tier3
 from bsep_sim.server.cae_fix import new_engine
+from designs_before import design_path
 
 
 def test_the_rib_after_a_split_is_the_one_asked_for_where_the_channel_widens():
@@ -94,8 +95,8 @@ def test_a_jacket_that_chokes_at_a_low_inlet_pressure_finds_the_one_that_works()
 
 
 def test_oxygen_in_the_channels_is_never_judged_with_the_formula_its_data_reject():
-    """Dittus-Boelter put the wall of the demo at 976 K with oxygen in the channels, a pass. Spencer-Rousar, which is for oxygen, gives 1,614 K."""
-    cfg = EngineConfig.model_validate(store.get_preset("demo_3kN_40bar"))
+    """Dittus-Boelter put the wall of the demo before alpha 2 at 976 K with oxygen in the channels, a pass. Spencer-Rousar, which is for oxygen, gives 1,614 K."""
+    cfg = io.load(design_path("demo_3kN_40bar"))
     d = cfg.model_dump()
     d["cooling"][0].update(coolant="LOX", T_in=90.17)
     res = an.analyze(EngineConfig.model_validate(d))

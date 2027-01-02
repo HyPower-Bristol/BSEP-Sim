@@ -14,6 +14,8 @@ moved:
 
 A printed face that looks down is much rougher than one that stands upright, because its first layers melt onto loose powder. The normal input is one roughness for the whole channel. This option gives each face its own, so the pressure drop follows the print direction and the helix angle.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="what-it-does"></a>
 <a id="face-angles"></a>
 ## Equations

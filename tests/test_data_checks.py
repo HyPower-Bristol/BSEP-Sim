@@ -309,3 +309,42 @@ def test_one_bad_file_does_not_stop_the_batch(campaign, capsys):
     assert rows["b"]["flags"].startswith("not reduced:") and rows["d"]["flags"].startswith("not reduced:") and rows["b"]["of"] == ""
     assert "2 of 3 tests not reduced" in capsys.readouterr().out
     assert len(json.loads((root / "data/reduced/campaign.json").read_text(encoding="utf-8"))) == 3
+
+
+# --- stand files of nitrous oxide engines --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("stand, load_cell", [("J1", "LC190"), ("J2", "LC600")])
+def test_a_nitrous_fire_reads_the_nitrous_sensors(tmp_path, monkeypatch, stand, load_cell):
+    """J1 files hold the idle LOx sensors as well: taken by default, they gave no flow, and their temperature went into the prediction."""
+    from bsep_sim.server import inputs, tier3
+    t = np.arange(-2, 9, 1e-3)
+    chans = {"PT601": ("Chamber", "bar(g)", t, burn(t, 29.0)), "M730": ("IPA", "kg/s", t, burn(t, 0.30)), "M850": ("N2O", "kg/s", t, burn(t, 0.72)), load_cell: ("Thrust", "N", t, burn(t, 2000.0)),
+             "PT852": ("N2O Delivery", "bar(g)", t, burn(t, 44.0)), "TC852": ("N2O Delivery", "degC", t, 0 * t + 12.0)}
+    if stand == "J1":
+        chans.update({"M801": ("LOX", "kg/s", t, 0 * t), "PT815": ("LOX Delivery", "bar(g)", t, 0 * t), "TC815": ("LOX Delivery", "degC", t, 0 * t + 20.0)})
+    monkeypatch.setattr(inputs, "ROOT", tmp_path)
+    monkeypatch.setattr(inputs, "DATA", tmp_path / "data")
+    monkeypatch.setenv("BSEP_DATA_PRIVATE", str(tmp_path / "data"))
+    (tmp_path / "data").mkdir()
+    f = write(tmp_path / "data/n.h5", chans)
+    with h5py.File(f, "a") as h:
+        h.attrs["location"] = json.dumps(stand)
+    m = od.load_measured_h5(f, AMB, dict(pc="PT601"), oxidizer="N2O")
+    assert (m.mdot_ox, m.mdot_fuel, m.thrust) == pytest.approx((0.72, 0.30, 2000.0), rel=1e-3)
+    assert m.T_ox_delivery == pytest.approx(285.15) and m.p_ox_delivery == pytest.approx(44e5 + AMB)
+    assert od.load_measured_h5(f, AMB, dict(pc="PT601", mdot_ox="M730"), oxidizer="N2O").mdot_ox == pytest.approx(0.30, rel=1e-3)          # a named channel wins
+    cfg = EngineConfig.model_validate(yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml").read_text(encoding="utf-8")))
+    usual = tier3.ael_channels(cfg, dict(path="data/n.h5"), None)["usual"]
+    assert (usual["mdot_ox"], usual["thrust"]) == ("M850", load_cell)
+    assert tier3._fire_series(f, dict(pc="PT601"), AMB, None, oxidizer="N2O")["series"]["mdot_ox"]["v"][180] == pytest.approx(0.72, rel=1e-3)
+    if stand == "J2":
+        with pytest.raises(ValueError, match="no flowmeter for LOX"):
+            od.load_measured_h5(f, AMB, dict(pc="PT601"))
+
+
+def test_an_uncooled_engine_takes_a_measured_fuel_manifold_pressure():
+    """It stopped with an unbound variable."""
+    d = yaml.safe_load((ROOT / "configs/example_2kN_30bar_n2o_ipa.yaml").read_text(encoding="utf-8"))
+    hw = freeze(EngineConfig.model_validate(dict(d, cooling=None, structures=None, transient=None)))
+    p = od.predict_fire(hw, od.FireSetting(mdot_ox=0.72, mdot_fuel=0.30, p_jacket_out=36e5), fast=True)
+    assert p.ok and p.feed["p_fuel_required"] == pytest.approx(36e5) and p.injector["dp_fuel"] == pytest.approx(36e5 - p.performance["pc"])

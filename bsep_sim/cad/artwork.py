@@ -58,18 +58,18 @@ def bridge():
             strokes.append((np.array([[x + 5.5 * s, foot], [x + 4.2 * s, top]]), 3.0))
         strokes += [(np.array([[x - 6.5, top + 1], [x + 6.5, top + 1]]), 3.0), (np.array([[x - 4.5, deck + 17], [x + 4.5, deck + 17]]), 2.0)]
         a = np.linspace(0, math.pi, 17)
-        strokes.append((np.c_[x + 3.0 * np.cos(a), deck + 26 + 3.4 * np.sin(a)], 1.4))
+        strokes.append((np.c_[x + 3.0 * np.cos(a), deck + 26 + 3.4 * np.sin(a)], 1.7))
         fills.append(np.array([[x - 11, -4], [x + 11, -4], [x + 7.5, foot + 1], [x - 7.5, foot + 1]]))
-    strokes += [(np.array([[0, deck], [150, deck]], float), 2.6), (np.array([[0, deck - 4], [150, deck - 4]], float), 1.4)]
+    strokes += [(np.array([[0, deck], [150, deck]], float), 2.6), (np.array([[0, deck - 4], [150, deck - 4]], float), 1.7)]
     x = np.linspace(38, 112, 50)
     chain = lambda q: deck + 5 + (top - deck - 5) * ((q - 75) / 37) ** 2
     strokes.append((np.c_[x, chain(x)], 2.0))
     for x0, x1 in ((38, 0), (112, 150)):
         strokes.append((np.array([[x0, top], [x1, deck]], float), 2.0))
-        strokes += [(np.array([[q, deck], [q, top - (top - deck) * abs(q - x0) / 38]]), 1.1) for q in np.linspace(x0, x1, 8)[1:-1]]
-    strokes += [(np.array([[q, deck], [q, chain(q)]]), 1.1) for q in np.linspace(38, 112, 16)[1:-1]]
+        strokes += [(np.array([[q, deck], [q, top - (top - deck) * abs(q - x0) / 38]]), 1.7) for q in np.linspace(x0, x1, 8)[1:-1]]
+    strokes += [(np.array([[q, deck], [q, chain(q)]]), 1.7) for q in np.linspace(38, 112, 16)[1:-1]]
     for k, y in enumerate((-6.0, -13.0, -20.0)):
-        strokes.append((_line(20 + 9 * k, 130 - 9 * k, y, 1.6, 21, k, 80), 1.6))
+        strokes.append((_line(20 + 9 * k, 130 - 9 * k, y, 1.6, 21, k, 80), 1.8))
     return fills, strokes
 
 

@@ -81,6 +81,73 @@ def test_what_it_needs(made, hw):
     assert any("ends before the shutdown" in f for f in O.predict(rec, dict(res, events=short), hw).flags)
 
 
+@pytest.fixture(scope="module")
+def throttled(hw, tmp_path_factory):
+    """A stand file of a fire that is throttled down half way: every moment is a settled prediction at its own flows, the thrust HIGH times too large."""
+    import h5py
+    k = np.linspace(1.0, 0.7, 5)
+    at = [O._moment((hw.model_dump(mode="python"), dict(mdot_ox=0.722 * x, mdot_fuel=0.602 * x, p_amb=AMB, fuel_T=293.15, ox_T=95.0))) for x in k]
+    t = np.arange(0.0, 11.0, 0.004)
+    share = np.interp(t, [2.0, 2.3, 4.5, 6.5, 9.0, 9.1], [0, 1, 1, 0.7, 0.7, 0])
+    on = share > 0.69
+    g = lambda q, rest: np.where(on, np.interp(share, k[::-1], [a[q] for a in at[::-1]]), rest + (np.interp(0.7, k[::-1], [a[q] for a in at[::-1]]) - rest) * share / 0.7)     # noqa: E731
+    ch = dict(LC190=("Thrust", "N", HIGH * g("thrust", 0.0)), M730=("IPA Massflow", "kg/s", 0.602 * share), M801=("LOX Massflow", "kg/s", 0.722 * share), PT732=("IPA Delivery", "bar(g)", (g("p_fuel_delivery", AMB) - AMB) / 1e5),
+              PT815=("LOX Delivery", "bar(g)", (g("p_ox_delivery", AMB) - AMB) / 1e5), TC732=("IPA Delivery", "degC", 20.0 + 0 * t), TC815=("LOX Delivery", "degC", 95.0 - 273.15 + 0 * t), PTX1=("Chamber", "bar(g)", (g("pc", AMB) - AMB) / 1e5), TCX1=("Jacket", "degC", 20.0 + 30 * share),
+              TCX2=("Dead", "degC", np.full(len(t), np.nan)))
+    f = tmp_path_factory.mktemp("h") / "20270101-001.h5"
+    with h5py.File(f, "w") as h:
+        h.attrs.update(version=2, name="20270101-001", location="J1")
+        for c, (name, unit, y) in ch.items():
+            d = h.create_group(f"channels/{c}")
+            d.attrs.update(name=name, units=unit)
+            n = 3 if c.startswith("TC") else 1                                                        # slower channels have their own clock
+            d["time"], d["data"] = t[::n], y[::n]
+    return f, at
+
+
+def _stand(f, **tcs):
+    look = D.peek(f)
+    from bsep_sim.data.daq_cli import proposed
+    return D.ChannelMap(**proposed(look), thermocouples=tcs)
+
+
+def test_a_stand_file_is_read_like_any_other(throttled):
+    f, at = throttled
+    m = _stand(f, TCX1=dict(column="TCX1", unit="degC", x=-0.05, coolant=True))
+    assert {k: c.column for k, c in m.channels.items()} == dict(thrust="LC190", mdot_fuel="M730", mdot_ox="M801", p_fuel_delivery="PT732", p_ox_delivery="PT815", T_fuel_delivery="TC732", T_ox_delivery="TC815", pc="PTX1")
+    rec, res = D.analyse(f, m, AMB, (3.0, 4.4))
+    assert rec.si["pc"][1000] == pytest.approx(at[0]["pc"], rel=1e-9) and len(rec.t) == rec.rows == 2750 and np.isfinite(rec.si["T_ox_delivery"][:2748]).all()
+    assert "TCX1" in rec.tcs and not D.measured(rec, (3.0, 4.4)).tcs                                   # a coolant reading is not compared with the wall
+    with pytest.raises(ValueError, match="no channel 'PT999'"):
+        D.load(f, D.ChannelMap(time="time", channels=dict(pc=dict(column="PT999", unit="bar(a)"))))
+    with pytest.raises(ValueError, match="holds no readings"):
+        D.load(f, D.ChannelMap(time="time", thermocouples=dict(a=dict(column="TCX2", unit="degC"))))
+
+
+@pytest.mark.parametrize("given", ["flows", "pressures"])
+def test_follow_goes_with_the_throttle(throttled, hw, given):
+    f, at = throttled
+    rec, res = D.analyse(f, _stand(f, TCX1=dict(column="TCX1", unit="degC", x=-0.05, coolant=True), far=dict(column="TCX1", unit="degC", x=5.0)), AMB, (3.0, 4.4))
+    o = O.follow(rec, res, hw, given=given, n=14)
+    r = {q["key"]: q for q in o.rows}
+    level = lambda q, a: float(np.interp(a, o.t, o.series[q]))                                         # noqa: E731
+    for q in ("pc", "mdot_ox", "mdot_fuel", "p_ox_delivery", "p_fuel_delivery"):
+        assert level(q, 3.5) == pytest.approx(at[0][q], rel=4e-3) and level(q, 8.0) == pytest.approx(at[-1][q], rel=4e-3), q
+    assert r["thrust"]["miss"] == pytest.approx(1 / HIGH - 1, abs=4e-3) and {k for k, q in r.items() if q["given"]} == {"mdot_ox", "mdot_fuel"} if given == "flows" else r["p_ox_delivery"]["given"] and not r["mdot_ox"]["given"]
+    assert level("TCX1", 2.0) == pytest.approx(293.15, abs=1.0) and level("TCX1", 6.0) > 300 and any("far: its position" in x for x in o.flags) and o.given == given
+    assert "TCX1 predicted [K]" in O.to_csv(rec, o)
+
+
+def test_follow_says_what_it_lacks(throttled, made, hw):
+    rec, res, _, _ = made
+    with pytest.raises(ValueError, match="does not hold the oxidiser delivery pressure"):
+        O.follow(rec, res, hw, given="pressures")
+    with pytest.raises(ValueError, match="flows or pressures"):
+        O.follow(rec, res, hw, given="thrust")
+    with pytest.raises(ValueError, match="no ignition"):
+        O.follow(rec, dict(res, events=[]), hw)
+
+
 def test_task(tmp_path, monkeypatch):
     from bsep_sim.engine import io as eio
     from bsep_sim.server import inputs, tier3
@@ -96,8 +163,15 @@ def test_task(tmp_path, monkeypatch):
     d = json.loads(json.dumps(tier3.TASKS["testdata_overlay"](eio.load(DEMO), p, Ctx()), allow_nan=False))
     assert {"pc", "thrust", "T_jacket_out", "p_ox_delivery"} <= set(d["series"]) and all(len(v) == len(d["t"]) for v in d["series"].values()) and len(d["t"]) <= 1000
     assert None in d["series"]["p_ox_delivery"]                                       # no course before and after the burn
+    monkeypatch.setattr("concurrent.futures.ProcessPoolExecutor", None)                # a worker of the server may not start processes
+    seen = []
+    Ctx.progress = lambda self, x, *a: seen.append(x)
+    d = json.loads(json.dumps(tier3.TASKS["testdata_overlay"](eio.load(DEMO), dict(p, follow="flows"), Ctx()), allow_nan=False))
+    assert d["given"] == "flows" and {"pc", "thrust", "T_jacket_out"} <= set(d["series"]) and seen == sorted(seen) and len(seen) > 10
     with pytest.raises(inputs.InputError, match="ambient pressure"):
         tier3.TASKS["testdata_overlay"](None, dict(p, p_amb=None), Ctx())
+    with pytest.raises(inputs.InputError, match="flows or pressures"):
+        tier3.TASKS["testdata_overlay"](None, dict(p, follow="thrust"), Ctx())
     js = (ROOT / "bsep_sim/web/cae/js/test_data.js").read_text(encoding="utf-8")
     assert "testdata_overlay" in js and "n + '*'" in js and "data-tdhide" in js
 
@@ -111,3 +185,11 @@ def test_command(tmp_path, capsys):
     assert cli.main(a) != 0                                                           # no engine named
     assert cli.main(a + ["--compare", str(DEMO)]) == 0
     assert "10 to 90 % of the pressure rise: measured 74 ms" in capsys.readouterr().out and (tmp_path / "out/overlay.png").is_file() and (tmp_path / "out/overlay.csv").is_file()
+
+
+def test_command_follows_a_stand_file(throttled, tmp_path, capsys):
+    from bsep_sim import cli
+    f, m = str(throttled[0]), str(tmp_path / "m.yaml")
+    assert cli.main(["testdata", f, "--propose", m]) == 0
+    assert cli.main(["testdata", f, "--map", m, "--p-amb", "1.002", "-o", str(tmp_path / "out"), "--compare", str(DEMO), "--overlay", "--follow", "flows"]) == 0
+    assert "each moment from its measured flows" in capsys.readouterr().out and (tmp_path / "out/overlay.png").is_file()

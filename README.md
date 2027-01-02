@@ -121,9 +121,9 @@ The second command writes `runs/demo_3kN_40bar_report/`, which holds:
 - `report.md` with `figures/*.svg`
 - `data/`, every CSV and JSON behind the numbers (stations, transient, start-up stress, injector, verification)
 
-The report ends with a line `FAILED:` that names two checks, and exit code 3. This is a result of the demo engine, the
-program works and the report is complete: the hot wall yields at every fire (shakedown), and after shutdown it boils the coolant left in
-the jacket, which the model does not cover. With `--quick` only the shakedown check fails.
+The report ends with a line `FAILED:` that names one check, and exit code 3. This is a result of the demo engine, the
+program works and the report is complete: after shutdown the engine boils the coolant left in the jacket, which the model does not
+cover. With `--quick` no check fails and the exit code is 0.
 
 It takes about a minute. `--quick` skips the transient and the residual band. The residual band needs held test
 data from other teams' fires, which is not published, so in this repository the report lists it as not evaluated.

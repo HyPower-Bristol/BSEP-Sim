@@ -16,8 +16,8 @@ from bsep_sim.report import figures as fg
 from bsep_sim.validation import handcalc as H
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
-EX = ROOT / "configs/example_1kN_50bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
+EX = ROOT / "tests/data/designs-before-alpha-2/example_1kN_50bar.yaml"
 
 
 @pytest.fixture(scope="module")

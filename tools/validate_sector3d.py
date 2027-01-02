@@ -24,7 +24,7 @@ OUT = ROOT / "data/verification"
 
 
 def cases():
-    base = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_dump(mode="json")
+    base = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_dump(mode="json")
     base.update(losses=None, transient=None)
     for helix in (30.0, 0.0):
         base["cooling"][0]["helix_deg"] = helix

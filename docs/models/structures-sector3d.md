@@ -13,6 +13,8 @@ no_source: "the page describes a finite-element model of this software and its c
 
 One channel pitch of the wall with its contour, channel section and helix, over an axial length of 1.5 pitches. It is solved in BSEP-Sim with scikit-fem, on Mac, Linux and Windows, in about 20 s. The same model can be saved as input files for Abaqus or CalculiX.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ```
 bsep sector configs/demo_3kN_40bar.yaml                                  the hottest station
 bsep sector configs/demo_3kN_40bar.yaml --x-mm -50 --decks out           also write mesh.inp, heat.inp, stress.inp

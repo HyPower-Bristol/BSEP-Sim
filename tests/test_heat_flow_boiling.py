@@ -15,6 +15,7 @@ import pytest
 from bsep_sim.engine import analysis, io
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.heat import flow_boiling as fb
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("check_coolant_boiling", ROOT / "tools/check_coolant_boiling.py")
@@ -23,7 +24,7 @@ SPEC.loader.exec_module(CHECK)
 
 
 def engine(correlation="liu_winterton", name="demo_3kN_40bar", cooling=None, **operating):
-    d = io.load(ROOT / f"configs/{name}.yaml").model_dump()
+    d = io.load(design_path(name)).model_dump()
     d.update(structures=None, transient=None, losses=None, injector=None, orifice_injector=None)
     d["operating"].update(operating)
     d["cooling"][0].update(correlation=correlation, n_stations=40, **(cooling or {}))
@@ -120,7 +121,7 @@ def test_critical_heat_flux_values():
 def test_the_default_and_a_supercritical_jacket_do_not_change():
     a, b = analysis.analyze(engine("dittus_boelter")), analysis.analyze(engine())
     x, y = (r.circuits[0]["legs"][0].arrays() for r in (a, b))
-    assert a.config.cooling[0].correlation == io.load(ROOT / "configs/demo_3kN_40bar.yaml").cooling[0].correlation == "dittus_boelter"
+    assert a.config.cooling[0].correlation == io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").cooling[0].correlation == "dittus_boelter"
     for k in ("T_wg", "T_wc", "T_b", "p", "h_c", "psi_floor"):
         assert np.array_equal(x[k], y[k]), k
     assert "boil_stations" not in a.summary and b.summary["boil_stations"] == 0 and "single-phase one" in boiling_flags(b)[0] and not boiling_flags(a)

@@ -73,7 +73,7 @@ def designs():
     quiet.known()
     rows = []
     for name in CONFIGS:
-        cfg = io.load(ROOT / f"configs/{name}.yaml")
+        cfg = io.load(next(p for p in (ROOT / f"tests/data/designs-before-alpha-2/{name}.yaml", ROOT / f"configs/{name}.yaml") if p.is_file()))
         clo = ws.closeout_of(cfg)
         res = analysis.analyze(cfg.model_copy(update=dict(losses=None, structures=None, transient=None, injector=None)), judge_wall=False)
         c = res.circuits[0]

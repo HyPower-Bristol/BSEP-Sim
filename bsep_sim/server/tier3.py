@@ -553,17 +553,16 @@ def restrictor(cfg, p, ctx):
     return dict(task="restrictor", ok=True, p_jacket_out=pr.performance["pc"] + pr.injector["dp_fuel"] + pr.injector["dp_orifice_fuel"], cda=cda, edge=given is None, hardware=h.name)
 
 
-def _fire_series(f, ch, p_amb, window, n=360):
+def _fire_series(f, ch, p_amb, window, n=360, oxidizer="LOX"):
     """Measured traces of one AEL fire for the After-the-fire plot: time and SI values of a few channels, thinned to about n points.
     Data preparation only; None when the file is not AEL or a channel is missing."""
     import numpy as np
     from bsep_sim.data import ael, stand_maps
-    J1 = stand_maps.J1
-    want = {"pc": ch.get("pc"), "thrust": ch.get("thrust") or J1["thrust_axial"][0], "T_jacket_out": ch.get("T_jacket_out"),
-            "p_fuel_delivery": J1["p_ipa_delivery"][0], "mdot_ox": ch.get("mdot_ox") or J1["mdot_lox"][0], "mdot_fuel": ch.get("mdot_fuel") or J1["mdot_ipa"][0]}
     out = {}
     try:
         with ael.AELFile(f) as a:
+            usual = stand_maps.fire_channels(a.meta.get("location"), oxidizer)
+            want = {k: ch.get(k) or usual.get(k) for k in ("pc", "thrust", "T_jacket_out", "p_fuel_delivery", "mdot_ox", "mdot_fuel")}
             for k, cid in want.items():
                 if not cid or cid not in a.channel_ids:
                     continue
@@ -612,7 +611,7 @@ def after_fire(cfg, p, ctx):
         ch = p.get("channels") or {}
         if not isinstance(ch, dict) or not ch:
             raise inputs.InputError([dict(path="channels", message="an HDF5 file needs the channel ids of this engine's instruments, e.g. pc: PTX101")])
-        m = od.load_measured_h5(f, p_amb, {str(k): str(v) for k, v in ch.items()}, label=label)
+        m = od.load_measured_h5(f, p_amb, {str(k): str(v) for k, v in ch.items()}, label=label, oxidizer=h.config.operating.oxidizer)
     ctx.progress(0.3, "comparing with the prediction and inferring")
     c = od.compare_fire(h, m, fire_label=label)
     out = dict(task="after_fire", hardware=h.name, **c.to_dict())
@@ -620,7 +619,7 @@ def after_fire(cfg, p, ctx):
         lo, hi = max(read["window"][0] - 2.0, float(mapped.t[0])), min(read["window"][1] + 2.0, float(mapped.t[-1]))
         out["trace"] = dict(series={k: dict(t=[t for t, x in zip(v["t"], v["v"]) if x is not None], v=[x for x in v["v"] if x is not None]) for k, v in daq.series(mapped, 180, lo, hi).items()}, window=read["window"], events=read["events"])
     if f.suffix.lower() in (".h5", ".hdf5"):
-        out["trace"] = _fire_series(f, {str(k): str(v) for k, v in (p.get("channels") or {}).items()}, p_amb, getattr(m, "window", None))
+        out["trace"] = _fire_series(f, {str(k): str(v) for k, v in (p.get("channels") or {}).items()}, p_amb, getattr(m, "window", None), oxidizer=h.config.operating.oxidizer)
     if p.get("next"):
         ctx.progress(0.8, "predicting the next fire with the inferred values")
         out["next"] = od.repredict(h, _setting(od, p["next"], "next"), c.inferred).to_dict()
@@ -629,7 +628,7 @@ def after_fire(cfg, p, ctx):
 
 def ael_channels(cfg, p, ctx):
     """The channels of one AEL HDF5 file under data/ (id, recorded name, units, samples per second), for the channel-mapping step of After the fire."""
-    from bsep_sim.data import ael
+    from bsep_sim.data import ael, stand_maps
     rel = str(p.get("path") or "")
     f = input_file(rel, working_dir=False)
     if not in_data(f) or not f.is_file() or f.suffix.lower() not in (".h5", ".hdf5"):
@@ -638,9 +637,10 @@ def ael_channels(cfg, p, ctx):
         with ael.AELFile(f) as a:
             ch = [dict(a.info(c), **a.timing(c)) for c in a.channel_ids]
             summary = str(a.meta.get("summary") or "")
+            usual = stand_maps.fire_channels(a.meta.get("location"), cfg.operating.oxidizer if cfg is not None else "LOX")
     except Exception as e:      # noqa: BLE001
         raise inputs.InputError([dict(path="path", message=f"could not read this file as AEL data: {e}")])
-    return dict(task="ael_channels", path=rel, summary=summary, channels=[{k: c[k] for k in ("id", "name", "units", "samples", "rate", "even")} for c in ch])
+    return dict(task="ael_channels", path=rel, summary=summary, usual=usual, channels=[{k: c[k] for k in ("id", "name", "units", "samples", "rate", "even")} for c in ch])
 
 
 def datafiles(cfg, p, ctx):

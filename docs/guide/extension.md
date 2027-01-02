@@ -35,9 +35,9 @@ After a run the section and the 3-D view draw the extension on the engine, with 
 <figcaption>The demo engine with a cone of bare C-103 to an area ratio of 12.</figcaption>
 </figure>
 
-The demo engine with a cone to an area ratio of 12 loses 5.4 % of its thrust at sea level and gains above 5.8 km. The exit pressure there is only 1.06 times the separation pressure, so the flow separates below a chamber pressure of 38 bar.
+The demo engine with a cone to an area ratio of 12 loses 5.1 % of its thrust at sea level and gains above 5.4 km. The exit pressure there is only 1.13 times the separation pressure, so the flow separates below a chamber pressure of 36 bar.
 
-A radiation-cooled wall of bare C-103 on this extension reaches 1,897 K, and the strength data end at 1,366 K. The temperature check fails, and the strength and buckling checks read **NOT CHECKED**, because there are no data to check against.
+A radiation-cooled wall of bare C-103 on this extension reaches 1,520 K, and the strength data end at 1,366 K. The temperature check fails, and the strength and buckling checks read **NOT CHECKED**, because there are no data to check against.
 
 IN718 passes up to 1,255 K, but its creep and fatigue data end at 1,033 K. The stage gives no warning between the two.
 

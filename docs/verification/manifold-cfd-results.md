@@ -18,6 +18,8 @@ moved:
 
 Two ring manifolds were solved in OpenFOAM with the [runner in BSEP-Sim](../models/openfoam-runner.md) and compared with the one-dimensional model. The limits for each check were written down before the runs. A check that missed its limit is marked **outside**.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## The two rings
 
 | Item | Square ring | Ring of the demo engine |

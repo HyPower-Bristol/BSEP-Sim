@@ -18,6 +18,7 @@ from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.optimise import sweeps
 from bsep_sim.validation import handcalc as H
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 G0 = 9.80665
@@ -27,7 +28,7 @@ USSA = {6356766.0 * h / (6356766.0 - h): 100.0 * p for h, p in ((0, 1013.25), (1
 
 
 def cfg(chamber=None, cooling=None, **top):
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector=None)
     d["chamber"].update(chamber or {})
     d["cooling"][0]["n_stations"] = 40
@@ -179,7 +180,7 @@ def test_geometry_trade_volumes(trade):
 
 def test_hot_throat_growth():
     """E23: free growth from the printed mean expansion of IN718, Pc at fixed flow from the area, thrust from the thrust equation."""
-    d = yaml.safe_load((ROOT / "configs/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").read_text(encoding="utf-8"))
     d.update(transient=None, losses=None, injector=None)
     d["cooling"][0]["n_stations"] = 40
     res = analysis.analyze(EngineConfig.model_validate(d))
@@ -208,7 +209,7 @@ def test_hot_throat_growth():
 def test_hand_calculations_of_every_example_line_up_or_are_explained():
     """L13: the list itself. Each row has a formula, its inputs, a band and a finite ratio, and none is left unexplained on an engine without a jacket."""
     for f in ("example_2kN_30bar_n2o_ipa", "example_2kN_30bar_lox_rp1"):
-        d = yaml.safe_load((ROOT / f"configs/{f}.yaml").read_text(encoding="utf-8"))
+        d = yaml.safe_load(design_path(f).read_text(encoding="utf-8"))
         d.update(cooling=None, structures=None, transient=None)
         rows = H.engine_checks(analysis.analyze(EngineConfig.model_validate(d)))
         assert len(rows) >= 12

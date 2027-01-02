@@ -11,6 +11,7 @@ from bsep_sim.engine import analysis as an
 from bsep_sim.engine import hardware
 from bsep_sim.engine import offdesign as od
 from bsep_sim.engine.config import EngineConfig
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 BAR = 1e5
@@ -18,7 +19,7 @@ SOOT = dict(thickness=53e-6, conductivity=0.523)
 
 
 def config(name="example_2kN_30bar_lox_rp1", deposit=SOOT):
-    d = yaml.safe_load((ROOT / f"configs/{name}.yaml").read_text(encoding="utf-8"))
+    d = yaml.safe_load(design_path(name).read_text(encoding="utf-8"))
     d.update(structures=None, transient=None, losses=None, injector=None, orifice_injector=None, deposit=deposit)
     d["cooling"][0].update(n_stations=30, ra=2e-5)
     return EngineConfig.model_validate(d)

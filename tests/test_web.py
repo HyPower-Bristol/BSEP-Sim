@@ -207,6 +207,7 @@ def test_new_designs_start_with_a_hot_wall_limit(server):
 def test_what_would_fix_this_runs_real_calculations(server, d):
     """The 'fixes' task moves each input alone through the optimiser's evaluator; every row is a solved design."""
     cfg = dict(d, cooling=[dict(d["cooling"][0], n_stations=40)])
+    cfg["operating"] = dict(d["operating"], of=1.2)          # the mixture ratio of the demo before alpha 2, hotter than the target
     code, j = call(server, "POST", "/api/task/fixes", dict(config=cfg, params=dict(target=dict(metric="T_wg_max_K", op="<=", limit=1100.0))))
     assert code == 200 and j["now"] > 1100 and any(r["ok"] for r in j["rows"])
     got = [r for r in j["rows"] if r.get("needed") is not None]

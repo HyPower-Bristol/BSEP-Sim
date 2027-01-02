@@ -10,6 +10,8 @@ facts:
 
 `bsep outside` reads the results of a program outside BSEP-Sim (injector VOF or SPH, full plume CFD, 3-D manifold CFD, conjugate cooling CFD, wall FE) or of a test, works out the suite's own prediction for the same engine, and compares the two. A comparison can be kept as a row of the [verification registry](../verification/registry.md).
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 Try it with a finished OpenFOAM run of the ring manifold that is kept in the repository:
 
 ```bash

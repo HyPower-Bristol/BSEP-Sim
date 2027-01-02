@@ -16,7 +16,7 @@ from bsep_sim.validation import outside as o
 from bsep_sim.validation import registry as rg
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"
 
 
 @pytest.fixture(scope="module")
@@ -271,7 +271,7 @@ def test_the_first_try_of_a_new_user(tmp_path, capsys):
     from pathlib import Path
 
     from bsep_sim.validation import outside_cli
-    demo = str(Path(__file__).resolve().parents[1] / "configs/demo_3kN_40bar.yaml")
+    demo = str(Path(__file__).resolve().parents[1] / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     assert outside_cli.main(["--template", "nozzle", demo]) == 0
     text = capsys.readouterr().out
     f = tmp_path / "my_run.yaml"

@@ -20,7 +20,7 @@ NAME = "Injector face can be built"
 
 @pytest.fixture(scope="module")
 def demo():
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml").model_copy(update=dict(losses=None, transient=None, structures=None))
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml").model_copy(update=dict(losses=None, transient=None, structures=None))
     return cfg, analysis.analyze(cfg)
 
 

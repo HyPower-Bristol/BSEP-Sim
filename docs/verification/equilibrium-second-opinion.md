@@ -10,6 +10,8 @@ facts:
 
 The table of propellant pairs and the performance of fuel with water come from NASA CEA. No other calculation had looked at them.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Plan, written before the first run (2026-12-22)
 
 **Second opinion.** A solver written for this page. It finds the gas composition by minimising the Gibbs energy at given enthalpy and pressure, with the thermodynamic data of GRI-Mech 3.0, which are not those of CEA. The throat is the point of largest mass flow on the expansion at constant entropy, with the composition in equilibrium. The heats of formation of the propellants are those of the [propellant page](../models/propellants.md), because they are inputs of both.

@@ -14,6 +14,8 @@ no_source: "the page describes four views of a finished result"
 
 In the app: Results, then Wall map, Heat balance, Cooling circuit or Map over two inputs. Every page saves its numbers as CSV.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ```
 bsep view CONFIG wall-map -o wall.csv
 bsep view CONFIG heat-balance --fire

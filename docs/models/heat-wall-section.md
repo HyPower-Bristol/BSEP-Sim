@@ -12,6 +12,8 @@ facts:
 
 The section is solved without being asked for wherever the hot wall [comes close to its limit](#the-hot-wall-against-its-limit). To see it along the whole wall, switch on Cooling, Inputs, 2-D wall section.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Why
 
 The cooling march uses one temperature across the cold side of the liner and a straight fin for the rib. In the wall, heat that enters over a rib travels sideways to reach the channel. The hot face is then hotter than the march says.

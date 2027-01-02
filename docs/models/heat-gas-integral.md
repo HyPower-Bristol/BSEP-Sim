@@ -16,6 +16,8 @@ moved:
 
 [Bartz](heat-gas-side.md) gives the heat flux at a station from the area there and nothing else. A real boundary layer remembers what happened upstream. This model follows the layer from the injector to the exit, so it responds to the acceleration of the gas, the length of the chamber and the wall temperature further up. It is an alternative heat-load basis, and Bartz stays the default.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="what-it-does"></a>
 <a id="model"></a>
 ## Equations

@@ -15,6 +15,8 @@ moved:
 
 A chamber rings like an organ pipe. If the combustion answers the pressure at the right moment, the ringing grows and can destroy an engine within milliseconds. This screen compares how strongly the combustion answers with how much each [mode of the chamber](stability.md) needs. It ranks designs. Only a test can show that an engine is stable.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <a id="the-model"></a>
 ## Equations
 

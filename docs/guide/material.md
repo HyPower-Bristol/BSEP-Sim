@@ -28,13 +28,15 @@ The demo engine was run with each material that has strength data. Nothing else 
 
 | Liner | Conductivity at 300 K | Peak hot wall | Hot-wall limit | Proof margin | Burst margin | Shell mass |
 |---|---:|---:|---:|---:|---:|---:|
-| **IN718, Haynes data** | 11 W/(m K) | **1,164 K** | 1,255 K | 3.67 | 2.22 | 1.49 kg |
-| Haynes 282 | 10 W/(m K) | 1,139 K | 1,255 K | 1.89 | 1.69 | 1.51 kg |
-| Haynes 230 | 9 W/(m K) | 1,162 K | 1,273 K | 0.55 | 0.99 | 1.64 kg |
-| GRCop-84 | 286 W/(m K) | 901 K | 973 K | −0.21, fails | −0.25, fails | 1.61 kg |
-| CuCrZr, wrought and aged | 319 W/(m K) | 900 K, over the limit | 673 K | 0.17 | −0.15, fails | 1.62 kg |
+| **IN718, Haynes data** | 11 W/(m K) | **981 K** | 1,255 K | 3.66 | 2.26 | 1.49 kg |
+| Haynes 282 | 10 W/(m K) | 966 K | 1,255 K | 1.88 | 1.72 | 1.52 kg |
+| Haynes 230 | 9 W/(m K) | 986 K | 1,273 K | 0.54 | 1.01 | 1.64 kg |
+| GRCop-84 | 286 W/(m K) | 718 K | 973 K | −0.21, fails | −0.21, fails | 1.61 kg |
+| CuCrZr, wrought and aged | 319 W/(m K) | 718 K, over the limit | 673 K | 0.17 | −0.11, fails | 1.63 kg |
 
-A copper liner lowers the hot wall by about 260 K on this engine. The coolant side of the wall stays near 890 K with any material, so copper cannot go lower than that. To cool the wall further, change the [channels](cooling.md).
+A copper liner lowers the hot wall by about 260 K on this engine. The coolant side of the wall stays near 710 K with any material, so copper cannot go lower than that. To cool the wall further, change the [channels](cooling.md).
+
+Only IN718 passes the [shakedown check](structure.md#results) on this design. With each of the other four the hot face yields in every fire.
 
 The proof and burst margins fall with copper because the closeout is copper too. A real engine would use a stronger closeout, which this software cannot describe yet.
 
@@ -49,10 +51,10 @@ The proof and burst margins fall with copper because the closeout is copper too.
 | As-built Ra | `cooling.ra` | 10 µm | Roughness inside the channels |
 | Hot-wall limit | `limits.T_wg_max` | 1,255 K | End of the strength data for this alloy |
 
-The roughness has a large effect on the jacket pressure drop. On the demo engine it is 3.3 bar at 5 µm, 7.4 bar at 10 µm and 12.9 bar at 20 µm. The wall temperature does not change, because the coolant correlation has no roughness term.
+The roughness has a large effect on the jacket pressure drop. On the demo engine it is 4.6 bar at 5 µm, 10.2 bar at 10 µm and 18.0 bar at 20 µm. The wall temperature does not change, because the coolant correlation has no roughness term.
 
 !!! note "The hot-wall limit follows the material"
-    When you change the liner, the app uses the limit held for the new material. The demo engine with CuCrZr fails, 227 K over 673 K. A limit in the design file still applies if it is stricter, so the demo engine with Haynes 230 stays at 1,255 K. GRCop-42 and the other materials whose limit reads **none** have no limit, and the hot wall reads **not checked**. To give one, add `limits.T_wg_max` with `max` and `material` to the design file. `material` is the alloy that the limit was measured on, for example `GRCop42`.
+    When you change the liner, the app uses the limit held for the new material. The demo engine with CuCrZr fails, 45 K over 673 K. A limit in the design file still applies if it is stricter, so the demo engine with Haynes 230 stays at 1,255 K. GRCop-42 and the other materials whose limit reads **none** have no limit, and the hot wall reads **not checked**. To give one, add `limits.T_wg_max` with `max` and `material` to the design file. `material` is the alloy that the limit was measured on, for example `GRCop42`.
 
 ### The pages of this stage
 

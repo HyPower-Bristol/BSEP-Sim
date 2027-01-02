@@ -12,6 +12,8 @@ facts:
 
 After cut-off the coolant stops in the jacket while the liner is still hot. The liner heat then flows into the standing coolant and through the ribs into the closeout. This model follows both until the metal is at one temperature at each station.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Use
 
 - Config: `transient: {soak_time: 60, p_hold: 101325}`. Off when `soak_time` is not given. The transient result itself does not change.

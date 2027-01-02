@@ -16,6 +16,8 @@ moved:
 
 The elements have to fit on the face with metal between them. The layout places them and checks every gap. A layout that fails is marked as one that cannot be built, with the input that would fix it. It also fails the Injector stage and the design report, which name every check that failed. An injector that could not be sized reads **NOT CHECKED** in both.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Use in the software
 
 ```yaml

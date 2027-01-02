@@ -11,6 +11,7 @@ import yaml
 from bsep_sim.structures import creep as cr
 from bsep_sim.structures import printed as pr
 from bsep_sim.structures import survival as sv
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -222,7 +223,7 @@ def test_config_blocks():
 def demo():
     from bsep_sim.engine import analysis
     from bsep_sim.engine.config import EngineConfig
-    cfg = EngineConfig.model_validate(yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8")))
+    cfg = EngineConfig.model_validate(yaml.safe_load(design_path("demo_3kN_40bar").read_text(encoding="utf-8")))
     return analysis.analyze(cfg)
 
 

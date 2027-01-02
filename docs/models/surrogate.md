@@ -12,6 +12,8 @@ facts:
 
 One cooling march takes a fraction of a second to a few seconds. To move a slider and see the wall temperature follow, a smooth surface is fitted to a set of marches first and then read.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ```bash
 bsep surrogate configs/demo_3kN_40bar.yaml --range of=0.96:1.44 pc=32:48 --stations 40
 bsep surrogate configs/demo_3kN_40bar.yaml --at of=1.3 pc=38

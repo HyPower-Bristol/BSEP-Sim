@@ -20,7 +20,7 @@ def main():
     v = pd.read_csv(ROOT / "data/validation/bartz_bmg_TR32-415.csv")
     v = v[v.run.isin(RUNS)].assign(r=lambda d: d.q_meas / d.q_pred)
     g = v.groupby(["z_over_L", "A_over_Astar"]).r.agg(["median", "max", "min", "count"]).reset_index()
-    con = analyze(EngineConfig.model_validate(yaml.safe_load(open(ROOT / "configs/demo_3kN_40bar.yaml", encoding="utf-8"))), run_regen=False).contour
+    con = analyze(EngineConfig.model_validate(yaml.safe_load(open(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml", encoding="utf-8"))), run_regen=False).contour
     xs = np.linspace(con.x_injector, con.x_exit, 6001)
     ar = np.array([float(con.area_ratio(x)) for x in xs])
     up, dn = (xs < 0) & (ar < 4.99), xs > 0

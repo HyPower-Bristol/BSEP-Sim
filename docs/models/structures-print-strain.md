@@ -12,6 +12,8 @@ facts:
 
 A printed layer shrinks as it cools, and the metal below holds it back. The chamber therefore comes off the build plate with a slightly smaller bore and with stress in the wall. This model gives both from one number, the inherent strain of your machine.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Method
 
 The wall is built up in layers. Each new layer sits at its drawn place, wants to shrink by the inherent strain \(\varepsilon^*\) and is held by the layers below, which move a little in turn. The build plate does not move. At the end the part is cut off, and the reaction of the plate goes away. This is the order of steps of [@silva2020geometric], with a given strain in place of a calculated laser path.

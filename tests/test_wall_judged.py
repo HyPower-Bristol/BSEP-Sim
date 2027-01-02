@@ -13,6 +13,7 @@ import yaml
 from bsep_sim.engine import analysis
 from bsep_sim.engine.config import EngineConfig
 from bsep_sim.heat import wall_section as ws
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -142,7 +143,7 @@ def test_a_study_never_reuses_a_wall_that_was_judged_against_another_limit():
 def test_a_fire_and_the_envelope_do_not_pass_it():
     from bsep_sim.engine import offdesign as od
     from bsep_sim.engine.hardware import Hardware
-    raw = yaml.safe_load((ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.hardware.yaml").read_text(encoding="utf-8"))
     hw = Hardware.model_validate(raw)
     lim = hw.limits.model_copy(update=dict(T_wg_caution=None, T_wg_limit=1175.0))
     h = hw.model_copy(update=dict(limits=lim))
@@ -340,7 +341,7 @@ def test_the_critical_heat_flux_counts_the_hotter_corner(monkeypatch):
 @pytest.mark.parametrize("name", ["demo_3kN_40bar", "example_2kN_30bar_lox_methane", "example_2kN_30bar_n2o_ipa"])
 def test_the_wetted_wall_of_the_public_designs_is_not_above_the_run(name):
     from bsep_sim.engine import io
-    c = io.load(ROOT / f"configs/{name}.yaml")
+    c = io.load(design_path(name))
     r = analysis.analyze(c.model_copy(update=dict(losses=None, structures=None, transient=None, injector=None)), judge_wall=False)
     circ = r.circuits[0]
     a = circ["legs"][0].arrays()
@@ -417,7 +418,7 @@ def test_a_kept_section_belongs_to_a_circuit_that_is_still_there(monkeypatch):
 def fire_at(limit, of, **limits):
     from bsep_sim.engine import offdesign as od
     from bsep_sim.engine.hardware import Hardware
-    hw = Hardware.model_validate(yaml.safe_load((ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml").read_text(encoding="utf-8")))
+    hw = Hardware.model_validate(yaml.safe_load((ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.hardware.yaml").read_text(encoding="utf-8")))
     hw = hw.model_copy(update=dict(limits=hw.limits.model_copy(update=dict(T_wg_caution=None, T_wg_limit=limit, **limits))))
     return od.predict_fire(hw, od.FireSetting(pc=40e5, of=of), fast=True, suggest_backpressure=False)
 
@@ -464,7 +465,7 @@ def test_a_study_holds_the_coolant_side_wall_to_the_section(monkeypatch):
 
 def test_a_plan_with_a_fire_that_is_not_checked_does_not_end_with_0(tmp_path, capsys):
     from bsep_sim import cli
-    a = ["plan", str(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml"), "--pc", "40", "--of", "0.95", "-o", str(tmp_path / "p"), "--workers", "1"]
+    a = ["plan", str(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.hardware.yaml"), "--pc", "40", "--of", "0.95", "-o", str(tmp_path / "p"), "--workers", "1"]
     assert cli.main([*a, "--strict"]) == 3 and "not checked" in (tmp_path / "p.csv").read_text(encoding="utf-8")
 
 

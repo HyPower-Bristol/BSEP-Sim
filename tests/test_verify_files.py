@@ -25,9 +25,10 @@ from bsep_sim.data import ael, daq
 from bsep_sim.engine import io, size_limits
 from bsep_sim.geometry import contour as ct
 from bsep_sim.geometry import export
+from designs_before import design_path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "configs/demo_3kN_40bar.yaml"
+DEMO = design_path("demo_3kN_40bar")
 D = math.radians
 
 

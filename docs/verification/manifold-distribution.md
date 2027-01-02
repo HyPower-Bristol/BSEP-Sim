@@ -13,6 +13,8 @@ moved:
 
 A ring manifold feeds the channels one after another. The pressure in the ring changes on the way round, so some channels get less coolant than others. This model gives the flow in each one.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 ## Equations
 
 Along the ring the pressure falls by friction. Where a channel takes some of the flow, the rest slows down and the pressure rises.

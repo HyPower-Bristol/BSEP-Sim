@@ -22,7 +22,7 @@ ETA = 0.93
 
 @pytest.fixture(scope="module")
 def hw():
-    return freeze(io.load(ROOT / "configs/demo_3kN_40bar.yaml"))
+    return freeze(io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml"))
 
 
 @pytest.fixture(scope="module")
@@ -253,7 +253,7 @@ def test_hardware_roundtrip_and_as_built(hw, tmp_path):
     assert ab.effective_cda("fuel")[0] == 8.0e-6 and "measured" in ab.effective_cda("fuel")[1]
     assert ab.fingerprint() != hw.fingerprint() and hw.as_built.throat_diameter is None      # frozen design untouched
     with pytest.raises(ValueError, match="not an as-built"):
-        Hardware.load(ROOT / "configs/demo_3kN_40bar.yaml")
+        Hardware.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
 
 
 def test_measured_throat_and_cda_change_the_balance(hw):

@@ -14,6 +14,8 @@ moved:
 
 CEA gives the specific impulse of an ideal nozzle. A real one delivers less. This page covers the losses between the two, which are the angle of the flow at the exit, friction at the wall, and chemistry that cannot keep up as the gas cools.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 <figure markdown>
 ![The losses card of the Nozzle stage from ideal to delivered specific impulse](../img/app/nozzle-losses.webp)
 <figcaption>The losses of the demo engine. Friction costs 2.1 s and slow chemistry 0.7 s.</figcaption>

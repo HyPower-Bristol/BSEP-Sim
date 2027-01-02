@@ -22,7 +22,7 @@ OPTIONS = {"off": {}, "finite area": dict(finite_area=True), "freeze point": dic
 
 @pytest.fixture(scope="module", params=list(OPTIONS))
 def case(request):
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     cfg = cfg.model_copy(update=dict(cooling=None, structures=None, transient=None, losses=None, deposit=None, injector=None, feed=None,
                                      operating=cfg.operating.model_copy(update=OPTIONS[request.param])))
     return request.param, cfg, analyze(cfg, run_regen=False)
@@ -59,7 +59,7 @@ def test_flight_uses_the_same_expansion(case):
 @pytest.mark.parametrize("name", list(OPTIONS))
 def test_the_extension_study_starts_from_the_engine(name):
     """Without a change of the nozzle the study gives the thrust of the predicted fire."""
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     hw = freeze(cfg.model_copy(update=dict(cooling=None, structures=None, transient=None, losses=None, deposit=None, injector=None,
                                            operating=cfg.operating.model_copy(update=OPTIONS[name]))))
     pred = predict_fire(hw, FireSetting(pc=40e5, of=1.2), fast=True)
@@ -106,6 +106,6 @@ def test_size_and_sweep_follow_the_engine(case):
 
 def test_a_frozen_sweep_leaves_the_freeze_point_out():
     from bsep_sim.optimise import sweeps
-    cfg = io.load(ROOT / "configs/demo_3kN_40bar.yaml")
+    cfg = io.load(ROOT / "tests/data/designs-before-alpha-2/demo_3kN_40bar.yaml")
     held = cfg.model_copy(update=dict(operating=cfg.operating.model_copy(update=dict(freeze_eps=1.5))))
     assert sweeps.point(held, frozen=True)["pe_bar"] == pytest.approx(sweeps.point(cfg, frozen=True)["pe_bar"], rel=1e-6)

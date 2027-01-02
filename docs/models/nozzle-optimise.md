@@ -12,6 +12,8 @@ facts:
 
 Finds the bell that gives the most thrust at sea level when the engine may only be so long. The throat, the chamber and the chamber pressure stay as they are, so the mass flow stays as well.
 
+Demo engine results in the text of this page are for its [design before alpha 2](../index.md#the-demo-engine-before-alpha-2), at a mixture ratio of 1.2.
+
 A longer nozzle loses less thrust to flow that leaves at an angle, so more length nearly always helps up to a point. The answer therefore needs a limit from you. That is the largest length from the injector face to the exit, or the height that you can print. No price for length is assumed.
 
 ```bash
