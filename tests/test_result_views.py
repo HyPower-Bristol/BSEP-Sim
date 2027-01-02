@@ -160,7 +160,8 @@ def test_map_points_are_the_results_of_the_design_itself(cfg):
     t1, t2 = compute.tier1(there), compute.tier2(there, dict(hand_checks=False))
     assert m["z"][1][1] == pytest.approx(t1["perf"]["isp_sl"], rel=1e-9)
     wall = next(r for r in m["limits"] if r["name"] == "T_wg_max")["margin"][1][1]
-    assert wall == pytest.approx(1 - t2["summary"]["T_wg_max"] / 1255.0, rel=1e-6)
+    hot = t2["summary"]["wall_judged_T_max"]                                                     # the hotter of the cooling run and the 2-D wall section
+    assert hot > t2["summary"]["T_wg_max"] > 1255 and wall == pytest.approx(1 - hot / 1255.0, rel=1e-6)
     assert m["feasible"][0][0] is True and m["feasible"][1][1] is False
     assert any("fuel supply pressure" in x for x in m["open"][0][0])                             # the blank supply losses of the design
 
