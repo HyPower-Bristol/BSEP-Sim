@@ -271,7 +271,7 @@
     draw(d, m) {
       const dat = ofRows(m); if (typeof dat === 'string') return dat; const rows = dat.rows, p = m.t1.perf, all = each(m).flatMap(g => { const z = ofRows(g); return typeof z === 'string' ? [] : z.rows; }), xs = all.map(r => r.of);
       px(d, Math.min(...xs), Math.max(...xs), 56, 20); const best = rows.reduce((a, b) => (b.cstar_ideal > a.cstar_ideal ? b : a)), narrow = d.W < 560;
-      const P = [['Chamber temperature, ' + ku('T'), r => KIND.T.to(r.tc_K), KIND.T.to(p.tc), 0], ['Ideal c*, m/s', r => r.cstar_ideal, p.cstar_ideal, 0], [(narrow ? 'Mass flow, ' + ku('M') : 'Mass flow for the thrust, ' + ku('M') + '  (oxidiser blue, fuel orange)'), r => KIND.M.to(r.mdot), KIND.M.to(p.mdot), 3]];
+      const P = [['Chamber temperature, ' + ku('T'), r => KIND.T.to(r.tc_K), KIND.T.to(p.tc), 0], ['Ideal c*, ' + C.uu('m/s'), r => C.uv(r.cstar_ideal, 'm/s'), C.uv(p.cstar_ideal, 'm/s'), 0], [(narrow ? 'Mass flow, ' + ku('M') : 'Mass flow for the thrust, ' + ku('M') + '  (oxidiser blue, fuel orange)'), r => KIND.M.to(r.mdot), KIND.M.to(p.mdot), 3]];
       const gap = 30, h = (d.H - 20 - 44 - 3 * gap) / 3 + 4;
       const flip = p.of < best.of && d.X(p.of) - d.X(rows[0].of) < 150;      // no room for the name of the design between it and the axis
       P.forEach(([name, f, now, dp], i) => {
@@ -281,7 +281,7 @@
         d.path([[p.of, yy(i === 2 ? 0 : lo - pad)], [p.of, yy(hi + pad)]], { c: 'ink', dash: '5 4', same: true });
         d.path([[best.of, yy(i === 2 ? 0 : lo - pad)], [best.of, yy(hi + pad)]], { c: '#2f7d4f', dash: '2 3', same: true });
         d.circle(p.of, yy(now), 4 / d.s, { fill: 'var(--ink)', c: 'none' }); txt(d, d.X(p.of) + 7, d.Y(yy(now)) + (i === 2 || i === 0 && flip ? -9 : 15), fmt(now, dp), { a: 'start', b: 1, f: i === 2 ? 'md' : 'of' });
-        if (i === 1) { d.circle(best.of, yy(best.cstar_ideal), 4 / d.s, { fill: '#2f7d4f', c: 'none' }); txt(d, d.X(best.of), d.Y(yy(best.cstar_ideal)) - 9, fmt(best.cstar_ideal, 0), {}); }
+        if (i === 1) { d.circle(best.of, yy(f(best)), 4 / d.s, { fill: '#2f7d4f', c: 'none' }); txt(d, d.X(best.of), d.Y(yy(f(best))) - 9, fmt(f(best), 0), {}); }
         if (i === 0) { const me = narrow ? 'design ' + fmt(p.of, 2) : 'this design, O/F ' + fmt(p.of, 2), left = p.of < best.of && !flip; txt(d, d.X(p.of) + (left ? -6 : 6), pt + h - 8, me, { a: left ? 'end' : 'start', f: 'of' }); txt(d, d.X(best.of) + (p.of < best.of ? 6 : -6), pt + h - 8, (narrow ? 'best c* ' : 'best c* at O/F ') + fmt(best.of, 2), { a: p.of < best.of ? 'start' : 'end' }); }
       });
       xaxis(d, d.H - 40, nice(d.x0, d.x1, narrow ? 5 : 10), String, 'Mixture ratio O/F');
@@ -310,8 +310,8 @@
       const ox = propRow(m, 'ox'), fu = propRow(m, 'fuel'), burn = burnOf(m), tank = !!(burn && ox && ox.rho && fu && fu.rho);
       const g = geoSweep(m, 'vx-pof', { of: [p.of] }); if (typeof g === 'string') return g;
       const mine = Object.assign({}, near, g.rows[0], { of: p.of, mine: true }), l = [rows[0], mine, best, rows[rows.length - 1]].sort((a, b) => a.of - b.of);
-      const split = r => (tank ? [r.mdot_ox * burn / ox.rho * 1000, r.mdot_fuel * burn / fu.rho * 1000] : [r.mdot_ox, r.mdot_fuel]);
-      const P = [['Chamber temperature, ' + ku('T'), r => [KIND.T.to(r.tc_K)], 0, 'of'], ['Isp at sea level, s', r => [r.isp_amb_eff], 1, 'of'], [tank ? 'Tank volume, L' : 'Mass flow, ' + ku('M'), r => (tank ? split(r) : split(r).map(v => KIND.M.to(v))), tank ? 1 : 3, 'of md'], ['Throat diameter, ' + ku('Lmm'), r => [KIND.Lmm.to(r.d_t_mm / 1e3)], U.l === 'in' ? 3 : 1, 'dt']];
+      const split = r => (tank ? [r.mdot_ox * burn / ox.rho * 1000, r.mdot_fuel * burn / fu.rho * 1000].map(v => C.uv(v, 'L')) : [r.mdot_ox, r.mdot_fuel]);
+      const P = [['Chamber temperature, ' + ku('T'), r => [KIND.T.to(r.tc_K)], 0, 'of'], ['Isp at sea level, s', r => [r.isp_amb_eff], 1, 'of'], [tank ? 'Tank volume, ' + C.uu('L') : 'Mass flow, ' + ku('M'), r => (tank ? split(r) : split(r).map(v => KIND.M.to(v))), tank ? (C.conv('L') ? 2 : 1) : 3, 'of md'], ['Throat diameter, ' + ku('Lmm'), r => [KIND.Lmm.to(r.d_t_mm / 1e3)], U.l === 'in' ? 3 : 1, 'dt']];
       px(d); const narrow = d.W < 700, cols = narrow ? 2 : 4, cw = d.W / cols, ch = d.H / (narrow ? 2 : 1), two = !!other() && cw < 250;      /* two: compared in narrow panels, where the numbers under the bars need two lines */
       const late = [], say = (...a) => late.push(a);      /* the numbers go over all the bars */
       P.forEach(([name, get, dp, f], k) => { const x = (k % cols) * cw, y = Math.floor(k / cols) * ch, base = y + ch - (two ? 60 : 43), top = y + 50, vmax = Math.max(...l.map(r => get(r).reduce((a, b) => a + b, 0))), sc = (base - top) / vmax, bw = Math.min(44, (cw - 20) / 4 - 8), step = (cw - 16) / 4;

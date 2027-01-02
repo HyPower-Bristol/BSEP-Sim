@@ -65,10 +65,10 @@
   const wallRange = m => (m.L ? [Math.min(...m.L.T_wc), Math.max(...m.L.T_wg)] : null);
   const tChart = (d, m, n, list, yName, o) => {
     const cs = curves(n).curves, w = wallRange(m), L = o.limit ? limit(m, n) : null, have = list.filter(k => cs[k[0]]);
-    const lo = Math.min(...have.map(k => cs[k[0]].span[0]), w ? w[0] : 1e9), hi = Math.max(...have.map(k => cs[k[0]].span[1]), w ? w[1] : 0, L || 0), pad = (hi - lo) * 0.05 || 60, y1 = Math.max(...have.flatMap(k => cs[k[0]].v)) * 1.3;
+    const lo = Math.min(...have.map(k => cs[k[0]].span[0]), w ? w[0] : 1e9), hi = Math.max(...have.map(k => cs[k[0]].span[1]), w ? w[1] : 0, L || 0), pad = (hi - lo) * 0.05 || 60, Y = v => C.uv(v, yName), y1 = Y(Math.max(...have.flatMap(k => cs[k[0]].v))) * 1.3;
     d.frame(TK(lo - pad), 0, TK(hi + pad), y1, { free: true, pad: [70, 18, 44, 52] }); if (w) rect(d, TK(w[0]), 0, TK(w[1]), y1, 'var(--mod)', { op: 0.13 });
-    d.ticks({ x: 'Temperature, ' + ku('T'), y: yName, nx: d.W < 420 ? 3 : 5 });
-    have.forEach(([k, name, col]) => { const c = cs[k]; if (!single(c)) d.path(c.T.map((t, i) => [TK(t), c.v[i]]), { c: col, w: 2.4, f: 'liner' }); else dot(d, TK(c.span[0]), c.v[0], col, false, 'liner'); });
+    d.ticks({ x: 'Temperature, ' + ku('T'), y: C.uu(yName), nx: d.W < 420 ? 3 : 5 });
+    have.forEach(([k, name, col]) => { const c = cs[k]; if (!single(c)) d.path(c.T.map((t, i) => [TK(t), Y(c.v[i])]), { c: col, w: 2.4, f: 'liner' }); else dot(d, TK(c.span[0]), Y(c.v[0]), col, false, 'liner'); });
     if (L) { d.path([[TK(L), 0], [TK(L), y1 * 0.86]], { c: 'bad', dash: '6 4', same: true, f: 'lim' }); d.text(TK(L), y1 * 0.89, 'Limit ' + T(L), { c: 'bad', f: 'lim' }); }
     if (w) { d.raw('<rect x="52" y="26" width="14" height="10" fill="var(--mod)" opacity=".2"/>'); d.textPx(71, 35, 'Wall of this design', { a: 'start', c: 'soft' }); }
     return { cs, w, L, have, y1 };
@@ -78,7 +78,7 @@
     draw(d, m) {
       const who = n || m.cfg.liner, D = curves(who); if (!D) return noData(D); if (!D.curves.yield && !D.curves.uts) return 'No yield or tensile strength over temperature is held for this material, so its wall stress is not checked.';
       const r = tChart(d, m, who, [['yield', 'Yield', COL[0]], ['uts', 'Tensile', COL[1]]], D.curves.yield ? D.curves.yield.unit : 'MPa', { limit: true }); keyRow(d, r.have.map(k => [k[1], k[2]]));
-      const y = r.cs.yield; if (y && r.w && inside(y, r.w[1])) { const v = val(y, r.w[1]); dot(d, TK(r.w[1]), v, 'var(--ink)', false, 'liner'); d.textPx(d.W - 6, 35, d.both('Yield at hot face ' + fmt(v, 0) + ' ' + y.unit, 'y'), { a: 'end', b: 1 }); }
+      const y = r.cs.yield; if (y && r.w && inside(y, r.w[1])) { const v = val(y, r.w[1]); dot(d, TK(r.w[1]), C.uv(v, y.unit), 'var(--ink)', false, 'liner'); d.textPx(d.W - 6, 35, d.both('Yield at hot face ' + fmt(v, 0) + ' ' + y.unit, 'y'), { a: 'end', b: 1 }); }
       else if (y && r.w) d.textPx(d.W - 6, 34, 'No yield data at ' + T(r.w[1]), { a: 'end', c: 'bad' });
       if (single(r.have[0] && r.cs[r.have[0][0]])) d.textPx(d.W - 6, 18, 'Held at ' + T(r.cs[r.have[0][0]].span[0]) + ' only', { a: 'end', c: 'soft' });
     } });

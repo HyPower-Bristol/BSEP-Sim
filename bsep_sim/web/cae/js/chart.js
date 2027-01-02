@@ -37,9 +37,9 @@
     if (!host) return;
     if (cfg.unit && cfg.unit === KIND.T.u() && cfg.unit !== 'K') cfg = convT(cfg, KIND.T.to, cfg.unit);
     else if (cfg.unit && /^bar(\((abs|g)\))?$/.test(cfg.unit) && KIND.P.u() !== 'bar') cfg = convT(cfg, v => KIND.P.to(v * 1e5), KIND.P.u() + cfg.unit.slice(3));
-    else { const cu = C.conv(cfg.unit); if (cu) cfg = convT(cfg, cu.f, cu.u); }
+    else { const named = window.IMPERIAL && IMPERIAL.named(cfg.unit, U), cu = named ? { f: v => v * named.k, u: named.text } : C.conv(cfg.unit); if (cu) cfg = convT(cfg, cu.f, cu.u); }      /* also 'Flow area, mm²' */
     /* x in mm or kg/s: the series stay as they are (the shared cursor is in mm), the ticks and the label are in the unit on the screen */
-    const xu = /(^|[\s,])(mm|kg\/s)(?=$|[\s,)])/.exec(cfg.xlab || ''), xc = xu && C.conv(xu[2]); if (xc) cfg = Object.assign({}, cfg, { xlab: cfg.xlab.replace(xu[2], xc.u) });
+    const xu = /(^|[\s,])(mm²|mm|kg\/s|km|kg|m\/s|m|L)(?=$|[\s,)])/.exec(cfg.xlab || ''), xc = xu && C.conv(xu[2]); if (xc) cfg = Object.assign({}, cfg, { xlab: cfg.xlab.replace(xu[0], xu[1] + xc.u) });
     const W = host.clientWidth; if (W < 80) return;
     const hh = cfg.h || 150, m = { l: cfg.ml || 54, r: cfg.right === undefined ? 112 : cfg.right, t: 20, b: cfg.xlab ? 34 : 8 };
     host.innerHTML = ''; host.classList.add('chart');

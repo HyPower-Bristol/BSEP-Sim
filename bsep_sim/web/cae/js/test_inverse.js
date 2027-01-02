@@ -15,7 +15,7 @@
     if (!l.length) return '<div class="empty">The channel map has no wall thermocouple.</div>';
     return '<table class="q tm-chk"><tr class="gh"><th>Thermocouple</th><th>Depth from the hot wall</th><th>Time constant of the junction</th></tr>' + l.map((n, i) => { const c = row(n); return '<tr><td class="sy"><label><input type="checkbox" data-iv="on.' + i + '"' + (c.on ? ' checked' : '') + '> ' + H(n) + '</label></td><td>' + box('d.' + i, c.d, 'Lmm', 'needed') + '</td><td>' + box('lag.' + i, c.lag == null ? null : c.lag * 1e3, '', 'not known') + ' ms</td></tr>'; }).join('') + '</table>'
       + '<div class="act">Material ' + sel('mat', ((TM.td.look || {}).liners || ['IN718']).map(x => [x, x.replace(/_/g, ' ')]), W.mat) + ' Wall radius ' + box('r', W.r, 'Lmm', 'flat') + '</div><div class="act">Far side of the wall ' + sel('far', [['', 'not known'], ['insulated', 'insulated'], ['coolant', 'coolant']], W.far)
-      + (W.far ? ' Thickness ' + box('L', W.L, 'Lmm', 'needed') : '') + (W.far === 'coolant' ? ' Coefficient ' + box('h', W.h, '', 'needed') + ' W/(m² K) Temperature ' + box('Tc', W.Tc, 'T', 'needed') : '') + '</div>'
+      + (W.far ? ' Thickness ' + box('L', W.L, 'Lmm', 'needed') : '') + (W.far === 'coolant' ? ' Coefficient ' + box('h', C.uv(W.h, 'W/(m² K)'), '', 'needed') + ' ' + C.uu('W/(m² K)') + ' Temperature ' + box('Tc', W.Tc, 'T', 'needed') : '') + '</div>'
       + '<div class="act"><button class="bt sm def" id="ivRun">Work out the heat flux</button><span class="hint" id="ivMsg">' + H(W.msg) + '</span></div>';
   };
   const wp = () => {
@@ -46,7 +46,7 @@
   const on = () => A.mode === 'test' && A.node === 'T9';
   document.addEventListener('change', e => {
     const id = e.target.dataset && e.target.dataset.iv; if (!on() || !id) return; const [k, i] = id.split('.'), v = e.target.value.trim(), kk = e.target.dataset.k, x = v === '' ? null : num(v), c = i == null ? null : row(names()[+i]);
-    if (k === 'inj') { F.inj = e.target.checked; return; } if (k === 'on') c.on = e.target.checked; else if (k === 'mat') W.mat = v; else if (k === 'far') W.far = v; else { const ok = x === null || (isNum(x) && (k === 'lag' ? x >= 0 : x > 0 || k === 'Tc')); e.target.classList.toggle('bad', !ok); if (!ok) return; const y = x === null ? null : kk ? KIND[kk].from(x) : x; if (k === 'd') c.d = y; else if (k === 'lag') c.lag = y == null ? null : y / 1e3; else W[k] = y; }
+    if (k === 'inj') { F.inj = e.target.checked; return; } if (k === 'on') c.on = e.target.checked; else if (k === 'mat') W.mat = v; else if (k === 'far') W.far = v; else { const ok = x === null || (isNum(x) && (k === 'lag' ? x >= 0 : x > 0 || k === 'Tc')); e.target.classList.toggle('bad', !ok); if (!ok) return; const y = x === null ? null : kk ? KIND[kk].from(x) : k === 'h' ? C.si(x, 'W/(m² K)') : x; if (k === 'd') c.d = y; else if (k === 'lag') c.lag = y == null ? null : y / 1e3; else W[k] = y; }
     if (k === 'far') q('#ivIn').innerHTML = inputs_(); flux();
   });
   document.addEventListener('click', e => {

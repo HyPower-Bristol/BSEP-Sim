@@ -69,7 +69,8 @@ const CAE = window.CAE = {};
   /* ---- the unit switch for numbers the pages hold in mm, µm, bar, kg/s and N: C.conv(unit) gives the unit on the screen, null when it is the same ---- */
   const CONV = { mm: ['Lmm', 1e-3, 1], 'µm': ['Lum', 1e-6, 1], bar: ['P', 1e5, -1], 'kg/s': ['M', 1, 0], N: ['F', 1, 0] };
   C.conv = unit => {
-    const m = /^(mm|µm|bar|kg\/s|N)(\((?:abs|g)\))?$/.exec(unit || ''); if (!m) return null; const [k, si, d] = CONV[m[1]], u = ku(k); if (u === m[1]) return null;
+    const m = /^(mm|µm|bar|kg\/s|N)(\((?:abs|g)\))?$/.exec(unit || ''); if (!m) return window.IMPERIAL ? IMPERIAL.conv(unit, U) : null;      /* MPa, m/s, kg and the rest: js/imperial.js */
+     const [k, si, d] = CONV[m[1]], u = ku(k); if (u === m[1]) return null;
     return { u: u + (m[2] || ''), f: v => KIND[k].to(v * si), inv: v => KIND[k].from(v) / si, dp: n => Math.max(0, n + (u === 'atm' ? 0 : d)) };
   };
   /* a number that the server gives in `unit`, on the screen and back: u the unit shown, to and from for a value, d and di for a difference or an error */
@@ -80,6 +81,7 @@ const CAE = window.CAE = {};
     return { u: unit === '-' ? '' : unit === 'um' ? 'µm' : unit || '', to: same, from: same, d: same, di: same };
   };
   const valueText = (v, dp, unit) => { const c = C.conv(unit); return c && isNum(v) ? fmt(c.f(v), c.dp(dp)) + ' ' + c.u : fmt(v, dp) + ' ' + unit; };
+  C.uv = (v, unit) => { const c = C.conv(unit); return c && isNum(v) ? c.f(v) : v; }; C.uu = unit => (C.conv(unit) || { u: unit }).u; C.si = (v, unit) => { const c = C.conv(unit); return c && isNum(v) ? c.inv(v) : v; };      /* a number held in a metric unit, and that unit, as shown */
   C.valueText = valueText; C.unitForms = [];      /* functions that draw a form with typed values again after a change of units (main.js) */
   C.T = (v, dp) => kd('T', v, dp) + ' ' + ku('T'); C.dT = (v, dp) => kd('dT', v, dp) + ' ' + ku('dT');      /* a temperature, and a difference of temperatures */
   C.mmT = (v, dp) => valueText(v, dp, 'mm'); C.umT = (v, dp) => valueText(v, dp, 'µm'); C.flowT = (v, dp) => valueText(v, dp, 'kg/s'); C.forceT = (v, dp) => valueText(v, dp, 'N'); C.barT = (v, dp, kind) => valueText(v, dp, 'bar' + (kind || ''));

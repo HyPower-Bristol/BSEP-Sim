@@ -28,10 +28,12 @@ const UNITS = {
   p: { bar: [1e-5, 'bar'], psi: [1 / 6894.757293, 'psi'], atm: [1 / 101325, 'atm'] },
   t: { K: [1, 'K'], C: [1, '°C'] },
   l: { mm: [1e3, 'mm'], in: [1 / 0.0254, 'in'] },
-  f: { N: [1, 'N'], lbf: [1 / 4.4482216, 'lbf'] },
+  f: { N: [1, 'N'], lbf: [1 / 4.4482216152605, 'lbf'] },
   m: { 'kg/s': [1, 'kg/s'], 'lb/s': [1 / 0.45359237, 'lb/s'] }
 };
 const U = { p: ls.get('U_p', 'bar'), t: ls.get('U_t', 'K'), l: ls.get('U_l', 'mm'), f: ls.get('U_f', 'N'), m: ls.get('U_m', 'kg/s') };
+/* the same settings for the units that have no switch of their own: js/imperial.js */
+if (typeof window !== 'undefined') window.U_NOW = () => U;
 /* kinds: what a stored SI value is. P Pa, T K, Lmm metres shown in mm, Lm metres shown in m, Lum metres shown in um, F N, M kg/s, '' none. */
 const KIND = {
   P: { to: v => v * UNITS.p[U.p][0], from: v => v / UNITS.p[U.p][0], u: () => UNITS.p[U.p][1] },

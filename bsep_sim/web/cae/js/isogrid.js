@@ -15,6 +15,7 @@
     ['temperature', 'Shell temperature', 250, 1200, 'K'], ['safety', 'Factor on loads', 1, 4, ''], ['stiffness', 'Least mass keeps stiffness, times plain', 1, 50, '']];
   const FIELDS = [...SHAPE, ...SIZES, ...REGION, ...LOADS];
   const SCALE = { mm: 0.001, '%': 0.01, MPa: 1e6, kN: 1000 };
+  const imp = unit => (typeof IMPERIAL !== 'undefined' && typeof U !== 'undefined' ? IMPERIAL.conv(unit, U) : null);      /* MPa shown in ksi */
 
   function isoHtml(iso, len) {
     const L = len || { u: () => 'mm', to: v => v * 1000 }, mode = iso ? iso.mode : '';
@@ -24,9 +25,9 @@
     t += '<div class="note">' + (mode === 'look' ? 'Look only. Strength is NOT CHECKED.' : 'Ribs checked for buckling and stress. UNVALIDATED: no test to compare with.') + '</div>';
     const row = (label, inner) => '<label class="v3r"><span>' + label + '</span>' + inner + '</label>';
     const field = ([key, label, lo, hi, unit]) => {
-      const v = iso[key], show = x => (unit === 'mm' ? fmt(L.to(x / 1000)) : x);
-      const value = v === null || v === undefined ? '' : unit === 'mm' ? fmt(L.to(v)) : unit in SCALE ? fmt(v / SCALE[unit]) : fmt(v);
-      const u = unit === 'mm' ? ', ' + L.u() : unit ? ', ' + unit : '';
+      const v = iso[key], c = imp(unit), show = x => (unit === 'mm' ? fmt(L.to(x / 1000)) : c ? fmt(c.f(x)) : x);
+      const value = v === null || v === undefined ? '' : unit === 'mm' ? fmt(L.to(v)) : unit in SCALE ? fmt(c ? c.f(v / SCALE[unit]) : v / SCALE[unit]) : fmt(v);
+      const u = unit === 'mm' ? ', ' + L.u() : unit ? ', ' + (c ? c.u : unit) : '';
       return row(label + u, '<input class="v3sel" type="number" data-iso="' + key + '" value="' + value + '" min="' + show(lo) + '" max="' + show(hi) + '" step="any">');
     };
     const used = { aspect: 'ortho', angle: 'diamond' };
@@ -95,6 +96,7 @@
     let v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     const f = [...SIZES, ...REGION].find(x => x[0] === k);
     if (f && f[4] === 'mm' && v !== '') v = KIND.Lmm.from(Number(v)) * 1000;      // shown in the unit in use, edited in mm
+    const l = LOADS.find(x => x[0] === k), c = l && imp(l[4]); if (c && v !== '') v = c.inv(Number(v));
     apply(isoEdit(spec(), k, v));
   });
   C.branch('9.14', { act: { label: 'Show in 3-D', run: () => { C.BODY.show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (spec() ? '' : 'Switch the pattern on first') }, key: () => (spec() ? (spec().mode === 'look' ? 'look only' : 'functional') : 'off'), st: () => ['idle', ''] });

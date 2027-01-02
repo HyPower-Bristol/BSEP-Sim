@@ -40,8 +40,8 @@
       R('fq', 'IPA fill flow at the stand', '', 'fillQ', { ph: 'design flow', kind: 'M', wk: 'mass-fill' })];
     return TM.tbl('Purge and fill', rows) + '<div class="hint">No stand value is assumed for the N2 flow or the jacket pressure: give both to get a purge time. The IPA fill flow is optional.</div>';
   };
-  C.unitForms.push(() => { const e = q('#msIn'); if (e) e.innerHTML = inputsHTML(); });
-  const extrasHTML = () => '<table class="q ms-x"><tr class="gh"><th colspan="3">Extra parts outside the geometry</th></tr>' + S.extras.map((e, i) => '<tr data-xi="' + i + '"><td class="sy"><input data-xf="name" value="' + H(e.name) + '" placeholder="name, e.g. inlet ring" aria-label="Part name"></td><td class="v"><input data-xf="val" inputmode="decimal" value="' + (e.val > 0 ? H(String(e.val)) : '') + '" aria-label="Value"><select data-xf="basis" aria-label="Basis"><option value="kg"' + (e.basis === 'kg' ? ' selected' : '') + '>kg</option><option value="cm3"' + (e.basis === 'cm3' ? ' selected' : '') + '>cm³</option></select></td><td class="s"><button class="bt sm" data-xdel="' + i + '">Remove</button></td></tr>').join('')
+  C.unitForms.push(() => { const e = q('#msIn'); if (e) e.innerHTML = inputsHTML(); const x = q('#msX'); if (x) x.innerHTML = extrasHTML(); });
+  const extrasHTML = () => '<table class="q ms-x"><tr class="gh"><th colspan="3">Extra parts outside the geometry</th></tr>' + S.extras.map((e, i) => '<tr data-xi="' + i + '"><td class="sy"><input data-xf="name" value="' + H(e.name) + '" placeholder="name, e.g. inlet ring" aria-label="Part name"></td><td class="v"><input data-xf="val" inputmode="decimal" value="' + (e.val > 0 ? H(e.basis === 'kg' && C.conv('kg') ? sig(C.uv(e.val, 'kg'), 6) : String(e.val)) : '') + '" aria-label="Value"><select data-xf="basis" aria-label="Basis"><option value="kg"' + (e.basis === 'kg' ? ' selected' : '') + '>' + C.uu('kg') + '</option><option value="cm3"' + (e.basis === 'cm3' ? ' selected' : '') + '>cm³</option></select></td><td class="s"><button class="bt sm" data-xdel="' + i + '">Remove</button></td></tr>').join('')
     + '</table><div class="act"><button class="bt sm" id="msAdd">Add a part</button><span class="hint">A part given by volume takes the liner density. Give its mass to use another material.</span></div>';
 
   C.massR8 = {
@@ -82,8 +82,8 @@
   document.addEventListener('change', e => {
     const el = e.target, tr = el.closest && el.closest('#msX tr[data-xi]'); if (!tr || !el.dataset.xf) return;
     const x = S.extras[+tr.dataset.xi]; if (!x) return;
-    if (el.dataset.xf === 'name') x.name = el.value; else if (el.dataset.xf === 'basis') x.basis = el.value;
-    else { const v = num(el.value); if (el.value.trim() !== '' && !(isNum(v) && v > 0)) { el.classList.add('bad'); return; } el.classList.remove('bad'); x.val = el.value.trim() === '' ? 0 : v; }
+    if (el.dataset.xf === 'name') x.name = el.value; else if (el.dataset.xf === 'basis') { const shown = x.basis === 'kg' ? C.uv(x.val, 'kg') : x.val; x.basis = el.value; x.val = x.basis === 'kg' ? C.si(shown, 'kg') : shown; }      /* the typed number stays */
+    else { const v = num(el.value); if (el.value.trim() !== '' && !(isNum(v) && v > 0)) { el.classList.add('bad'); return; } el.classList.remove('bad'); x.val = el.value.trim() === '' ? 0 : x.basis === 'kg' ? C.si(v, 'kg') : v; }
     deb();
   });
   document.addEventListener('click', e => {

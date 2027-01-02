@@ -63,7 +63,8 @@
     if (d.fp != null) return d.fk && kit.kn(d.fk) && el.getAttribute('aria-label') !== 'Source' ? { range: BY_KIND[d.fk] || BY_KIND[''], K: kit.kn(d.fk) } : d.fk === '' ? plain(BY_KIND['']) : null;
     const id = d.tm != null ? 'tm:' + d.tm.replace(/^pl\.\d+\./, 'pl.') : d.tcf != null ? 'tcf:' + d.tcf : 'nz:' + (d.nz === 'val' ? C.A.nz.target : d.nz), spec = d.tm != null ? C.TM.specs[d.tm] || {} : {};
     const k = d.tm != null ? (d.tm === 'cf.d' ? 'P' : spec.kind) : d.tcf != null ? TC[d.tcf] : NZK[id.slice(3)], own = RANGE[id];
-    if (!own && (d.tm == null || spec.text_in || spec.sel)) return null; const u = k || BY_UNIT[spec.unit] || '', by = BY_KIND[u];
+    if (!own && (d.tm == null || spec.text_in || spec.sel)) return null; const u = k || BY_UNIT[spec.unit] || '', by = BY_KIND[u], c = !k && C.conv && C.conv(spec.unit), n = spec.scale || 1;
+    if (c) return { range: own || (spec.pos === false ? [-by[1], by[1]] : by), K: { to: v => c.f(v * n), from: v => c.inv(v) / n, u: () => c.u }, scale: 1, unit: '' };      /* a box in an imperial unit */
     return { range: own || (spec.pos === false ? [-by[1], by[1]] : by), K: k ? KIND[k] : null, scale: spec.scale || 1, unit: spec.unit || '' };
   };
   C.formError = el => {

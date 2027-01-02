@@ -135,7 +135,17 @@ The two tabs beside **Model** open the rest of the app. [Find a feature](guide/f
 
 ## Units
 
-The **Units** box in the toolbar and the Tools menu change the units of every number and axis at once, between bar and psi, K and °C, mm and inches, N and lbf, and kg/s and lb/s.
+The **Units** box in the toolbar and the Tools menu change the units on the screen, between bar and psi, K and °C, mm and inches, N and lbf, and kg/s and lb/s. Three of these choices also carry other units with them:
+
+| With | Also shown |
+|---|---|
+| psi | MPa as ksi |
+| inches | m/s as ft/s, m as ft, km as miles, mm² and cm² as in², L as US gal, W/(m² K) as Btu/(h ft² °F) |
+| lb/s | kg as lb, g/s as lb/s |
+
+Boxes take the unit shown beside them. The design file and CSV exports stay in the units they always had. A number in running text or in a results table is converted from the printed metric number and rounded to about the same number of figures.
+
+These stay metric: g, kN, GPa, MW/m², J/(kg K), W/(m K), kg/m³, kg m², N m, mL, cm³ and mm³.
 
 ## Limits
 

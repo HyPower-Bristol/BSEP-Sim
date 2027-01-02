@@ -61,7 +61,7 @@
   const NEWP = { pipe: { kind: 'pipe', d: 0.0157, length: 0.5 }, fitting: { kind: 'fitting', type: 'elbow_90', d: 0.0157 }, valve: { kind: 'valve', type: 'ball', d: 0.0127 }, change: { kind: 'change', d_in: 0.0157, d_out: 0.0127 },
     loss: { kind: 'loss', kv: 5 }, filter: { kind: 'filter', dp_ref: 5e4, mdot_ref: 0.6, rho_ref: 998 }, orifice: { kind: 'orifice', cda: 2e-5 }, venturi: { kind: 'venturi', d_throat: 0.005, cd: 0.95 } };
   const KNAME = { pipe: 'Pipe', fitting: 'Fitting', valve: 'Valve', change: 'Bore change', loss: 'Part with a K<sub>v</sub>', filter: 'Filter', orifice: 'Orifice', venturi: 'Cavitating venturi' };
-  const XK = { mL: { to: v => v * 1e6, from: v => v / 1e6, u: () => 'mL' }, L: { to: v => v * 1e3, from: v => v / 1e3, u: () => 'L' }, mm2: { to: v => v * 1e6, from: v => v / 1e6, u: () => 'mm²' }, ms: { to: v => v * 1e3, from: v => v / 1e3, u: () => 'ms' }, W: { to: v => v, from: v => v, u: () => 'W' }, pct: { to: v => v * 100, from: v => v / 100, u: () => '%' }, '': { to: v => v, from: v => v, u: () => '' } };
+  const XK = { mL: { to: v => v * 1e6, from: v => v / 1e6, u: () => 'mL' }, L: { to: v => C.uv(v * 1e3, 'L'), from: v => C.si(v, 'L') / 1e3, u: () => C.uu('L') }, mm2: { to: v => C.uv(v * 1e6, 'mm²'), from: v => C.si(v, 'mm²') / 1e6, u: () => C.uu('mm²') }, ms: { to: v => v * 1e3, from: v => v / 1e3, u: () => 'ms' }, W: { to: v => v, from: v => v, u: () => 'W' }, pct: { to: v => v * 100, from: v => v / 100, u: () => '%' }, '': { to: v => v, from: v => v, u: () => '' } };
   const kn = k => XK[k] || KIND[k];
   const at = path => path.split('.').reduce((o, k) => (o == null ? o : o[k]), engine.cfg);
   const show = (v, k) => (v == null ? '' : String(+kn(k).to(v).toPrecision(5)));

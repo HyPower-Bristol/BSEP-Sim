@@ -112,8 +112,9 @@
   const fieldCols = f => (!f || TF.has(f) ? palN(NB()) : C.fieldPal('field'));
   const band = (f, v, m) => { const [lo, hi] = m.ranges[f], n = NB(); return fieldCols(f)[Math.max(0, Math.min(n - 1, Math.floor((v - lo) / ((hi - lo) || 1) * n)))]; };
   const TF = new Set(['gas_t', 'wall_t', 'coolant_t', 'T_wg', 'T_wc', 'T_b']), PF = new Set(['wall_p', 'press', 'p']);
-  const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : v;
-  const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : u;
+  const unitF = f => (Object.values(C.FIELDS || {}).flat().find(a => a[0] === f) || [])[2] || '';
+  const dispV = (f, v) => TF.has(f) ? KIND.T.to(v) : PF.has(f) ? KIND.P.to(v * 1e5) : C.uv(v, unitF(f));
+  const dispU = (f, u) => TF.has(f) && u === 'K' ? ku('T') : PF.has(f) && /^bar/.test(u) ? ku('P') + (/\(abs\)/.test(u) ? '(abs)' : '') : C.uu(u);
   const fmtv0 = (f, v) => f === 'life' ? (v && v < 0.02 ? v.toFixed(5) : v.toFixed(3)) : (f === 'mach' || f === 'util') ? v.toFixed(2) : (f === 'wall_p' || f === 'roof' || f === 'q') ? v.toFixed(1) : String(Math.round(v));
   const fmtv = (f, v) => (f === 'press' && C.model ? dispV(f, v).toFixed(C.pressDp(C.model)) : fmtv0(f, dispV(f, v)));
 
@@ -228,7 +229,7 @@
     if (A.view === '3d' && m && C.view3d) { C.vpE = null; if (C.view3d.draw(vp, m)) return; }
     if (C.view3d) C.view3d.park();
     if (!m) { vp.innerHTML = '<div style="color:#fff;padding:20px;font-family:var(--vfont)">Waiting for the first calculation</div>'; return; }
-    const long = own && C.extModel(m); if (long) m = long;      /* the stage that lengthens the nozzle draws it */
+    const engineOnly = m, long = own && C.extModel(m); if (long) m = long;      /* the stage that lengthens the nozzle draws it */
     let f = A.field[st]; if (!FIELDS[st].some(a => a[0] === f)) f = A.field[st] = FIELDS[st][0][0];
     const o = { f, steel: test, wire: A.wire, thick: ['material', 'structure'].includes(st) ? 2 : st === 'cooling' || f === 'press' ? 3 : 1 };
     const tb = f === 'press' && !test ? [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', 'Primary var: ' + FNAME[f] + ', ' + ku('P') + '(abs)'].concat(m.pressNote.map(x => (/^Jacket/.test(x) ? x + ', wall drawn x' + o.thick : x))).join('\n') : [(engine.cfg.name || 'engine') + ' (BSEP-Sim)', test ? (A.frozen ? 'Frozen copy, geometry locked' : 'The open design, not frozen') : (['plain', 'assign', 'elements'].includes(f) ? 'Model: ' + FNAME[f] : 'Primary var: ' + FNAME[f] + (st === 'structure' && ['mises', 'util'].includes(f) ? ' (elastic wall screen, hot face)' : '') + (['mach', 'gas_t', 'wall_p'].includes(f) ? ' (1-D isentropic)' : '')), 'Y scale x' + '1.0' + (o.thick > 1 ? ', wall thickness x' + o.thick : '')].concat(own ? [C.extNote(!!long)] : []).concat(st === 'nozzle' && A.net !== false && engine.s.t1 && engine.s.t1.moc_net ? ['Characteristic lines (MOC): white arc, yellow turning region', (engine.s.t1.moc_net.kind === 'toc' ? 'Dashed D-E control surface, T end of throat arc' : 'Dashed A-E line, T end of throat arc, A axis point')] : []).join('\n');
@@ -236,7 +237,7 @@
     const key = test ? '' : legend(f, m) || keyLegend(f, m); o.leg = !!key; o.room = C.focus ? C.focus.room(m, W, !!key, o.thick > 1) : null;      /* the page's own labels take the place of the sizes of the engine (focus.js) */
     let inner, e = null;
     const z = A.vz || (A.vz = { k: 1, x: 0, y: 0 });
-    { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + (o.room ? '' : dims(e, m, W)) + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
+    { e = section(W, H_, m, o); inner = '<g id="vpg" transform="translate(' + z.x + ' ' + z.y + ') scale(' + z.k + ')">' + e.svg + (o.room ? '' : dims(e, m, W)) + (long ? C.extSection(e, engineOnly) : '') + '<line id="vcur" y1="0" y2="' + H_ + '" stroke="#fff" opacity=".85" display="none"/></g>'; }
     C.vpE = e;
     vp.innerHTML = '<svg class="eng" role="img" aria-label="' + H((engine.cfg.name || 'Engine') + ', half section, ' + (FNAME[f] || 'plain')) + '" width="' + W + '" height="' + H_ + '">' + inner + '</svg>' + key + (test && A.frozen ? '<div class="lockg">' + LOCK + 'Locked</div>' : '') + TRIAD + '<div class="tblock"' + (o.room ? ' hidden' : '') + '>' + tb + '</div><div class="probe" id="probe" hidden></div>';
     C.wireView(m, e, o);

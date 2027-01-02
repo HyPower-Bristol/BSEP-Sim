@@ -119,8 +119,11 @@
   K.ticks = function (o) {
     if (this.other) return this; const nice = (a, b, n) => { const s0 = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(s0))), s = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= s0 * 0.999), t = []; for (let v = Math.ceil(a / s - 1e-9) * s; v <= b + s * 1e-9; v += s) t.push(Math.abs(v) < s * 1e-9 ? 0 : v); return t; };
     const fm = v => String(+v.toPrecision(6)), L = this.X(this.x0), R = this.X(this.x1), B = this.Y(this.y0), T = this.Y(this.y1); let w = 0;
-    if (o.y != null) nice(this.y0, this.y1, o.ny || 4).forEach(v => { const t = (o.fy || fm)(v); w = Math.max(w, width(t, 11)); this.raw('<path d="M' + N(L) + ' ' + N(this.Y(v)) + 'H' + N(R) + '" stroke="var(--grid)" fill="none"/>').textPx(L - 5, this.Y(v) + 4, t, { a: 'end', sz: 11, c: 'soft' }); });
-    const ux = o.ux || 1; if (o.x != null) nice(this.x0 * ux, this.x1 * ux, o.nx || 5).map(v => v / ux).forEach(v => { this.raw('<path d="M' + N(this.X(v)) + ' ' + N(B) + 'v4" stroke="var(--axis)" fill="none"/>').textPx(this.X(v), B + 16, (o.fx || fm)(v), { sz: 11, c: 'soft' }); });
+    /* an axis named in a metric unit that the units on the screen replace: ticks at round values of the imperial unit */
+    const named_ = s => (s && typeof IMPERIAL !== 'undefined' ? IMPERIAL.named(s, U) : null), hx = named_(o.x), hy = named_(o.y); if (hx) o = Object.assign({}, o, { x: hx.text, ux: (o.ux || 1) * hx.k }); if (hy) o = Object.assign({}, o, { y: hy.text });
+    const ky = hy ? hy.k : 1;
+    if (o.y != null) nice(this.y0 * ky, this.y1 * ky, o.ny || 4).forEach(s => { const v = s / ky, t = (o.fy || fm)(s); w = Math.max(w, width(t, 11)); this.raw('<path d="M' + N(L) + ' ' + N(this.Y(v)) + 'H' + N(R) + '" stroke="var(--grid)" fill="none"/>').textPx(L - 5, this.Y(v) + 4, t, { a: 'end', sz: 11, c: 'soft' }); });
+    const ux = o.ux || 1; if (o.x != null) nice(this.x0 * ux, this.x1 * ux, o.nx || 5).map(v => v / ux).forEach(v => { this.raw('<path d="M' + N(this.X(v)) + ' ' + N(B) + 'v4" stroke="var(--axis)" fill="none"/>').textPx(this.X(v), B + 16, (o.fx || fm)(hx ? v * ux : v), { sz: 11, c: 'soft' }); });
     this.raw('<path d="M' + N(L) + ' ' + N(T) + 'V' + N(B) + 'H' + N(R) + '" stroke="var(--axis)" fill="none"/>'); if (o.x) this.textPx((L + R) / 2, B + 31, o.x, { c: 'soft' }); if (o.y) this.textPx(Math.max(4, L - w - 6), T - 9, o.y, { a: 'start', c: 'soft' }); return this;
   };
   /* a colour key along the top: [[colour, name]] */
@@ -155,7 +158,7 @@
   /* the 2-D results are drawn in the colours that the page is set to. v between lo and hi */
   const ramp = (v, lo, hi) => { const nb = C.NB(), p = C.palN(nb); return p[Math.max(0, Math.min(nb - 1, Math.floor((v - lo) / ((hi - lo) || 1) * nb)))]; };
   /* the colour bar of ramp(), upright at the right edge. t: name with its unit, f: how a number is written */
-  K.bar = function (lo, hi, t, f) { if (this.other) return this; const nb = C.NB(), p = C.palN(nb), x = this.W - 50, y0 = 30, h = this.H - 52; f = f || (v => String(Math.round(v))); if (this.at) this.raw('<rect x="' + (x - 8) + '" y="0" width="58" height="' + (h + 38) + '" fill="#fff" opacity=".82"/>'); for (let i = 0; i < nb; i++) this.raw('<rect x="' + x + '" y="' + N(y0 + h - (i + 1) * h / nb) + '" width="10" height="' + N(h / nb + 0.6) + '" fill="' + p[i] + '"/>'); for (let i = 0; i <= 4; i++) this.textPx(x + 14, y0 + h - h * i / 4 + 4, f(lo + (hi - lo) * i / 4), { a: 'start', sz: 11 }); return this.textPx(this.W - 4, 16, t, { a: 'end' }); };
+  K.bar = function (lo, hi, t, f) { if (this.other) return this; const h_ = typeof IMPERIAL !== 'undefined' && IMPERIAL.named(t, U); if (h_) { const g = f || (v => String(Math.round(v))); t = h_.text; f = v => g(v * h_.k); } const nb = C.NB(), p = C.palN(nb), x = this.W - 50, y0 = 30, h = this.H - 52; f = f || (v => String(Math.round(v))); if (this.at) this.raw('<rect x="' + (x - 8) + '" y="0" width="58" height="' + (h + 38) + '" fill="#fff" opacity=".82"/>'); for (let i = 0; i < nb; i++) this.raw('<rect x="' + x + '" y="' + N(y0 + h - (i + 1) * h / nb) + '" width="10" height="' + N(h / nb + 0.6) + '" fill="' + p[i] + '"/>'); for (let i = 0; i <= 4; i++) this.textPx(x + 14, y0 + h - h * i / 4 + 4, f(lo + (hi - lo) * i / 4), { a: 'start', sz: 11 }); return this.textPx(this.W - 4, 16, t, { a: 'end' }); };
 
   const V = C.views = { of: {}, Kit, wall, layers, cell, ramp, COL, OTHER };
   V.add = (id, list) => { V.of[id] = typeof list === 'function' ? list : (V.of[id] || []).concat(list); };

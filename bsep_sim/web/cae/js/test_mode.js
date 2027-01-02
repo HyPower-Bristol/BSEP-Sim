@@ -71,8 +71,8 @@
   /* row: id, lab (html), wk, kind (unit kind), scale + unit (own unit), get(), set(si|null), opt (blank allowed), ph, dp, sel [[value,label]], text (read-only value html),
      chip ('fixed' default, 'locked', 'solve', 'limit', 'need'), after() */
   const CHIPS = { locked: [CHIPG.locked, 'Locked'], fixed: [CHIPG.fixed, 'Fixed'], solve: [CHIPG.solve, 'Solve'], limit: [CHIPG.limit, 'Limit'], need: [CHIPG.need, 'Needs input'], range: [CHIPG.range, 'Range'] };
-  const shownV = r => { const v = r.get ? r.get() : null; if (v == null || (typeof v === 'number' && !isFinite(v))) return ''; if (typeof v !== 'number') return String(v); const k = r.kind; return sig(r.scale ? v * r.scale : (k ? KIND[k].to(v) : v), r.dp || 5); };
-  const unitOf = r => (r.kind ? ku(r.kind) + (r.basis ? '(' + r.basis + ')' : '') : (r.unit || ''));
+  const shownV = r => { const v = r.get ? r.get() : null; if (v == null || (typeof v === 'number' && !isFinite(v))) return ''; if (typeof v !== 'number') return String(v); const k = r.kind; return sig(k && !r.scale ? KIND[k].to(v) : C.uv(r.scale ? v * r.scale : v, r.unit), r.dp || 5); };
+  const unitOf = r => (r.kind ? ku(r.kind) + (r.basis ? '(' + r.basis + ')' : '') : (r.text != null ? r.unit || '' : C.uu(r.unit || '')));      /* a read-only value is converted with its unit by js/imperial.js */
   TM.row = r => {
     TM.specs[r.id] = r; const chip = CHIPS[r.chip || 'fixed'], st = r.chip || 'fixed', lab = r.wk ? wk(r.wk, r.lab) : r.lab; let cell;
     if (r.text != null) cell = '<b>' + r.text + '</b><u>' + H(unitOf(r)) + '</u>';
@@ -84,7 +84,7 @@
   const commit = el => {
     const r = TM.specs[el.dataset.tm]; if (!r) return; let v;
     if (r.sel) v = el.value; else if (r.text_in) v = el.value;
-    else { const s = el.value.trim(); if (s === '') { if (r.opt) { r.set(null); el.classList.remove('bad'); r.after && r.after(); return; } el.classList.add('bad'); return; } const x = num(s); if (!isNum(x) || (r.pos !== false && x <= 0 && !r.zero)) { el.classList.add('bad'); return; } el.classList.remove('bad'); v = r.scale ? x / r.scale : (r.kind ? KIND[r.kind].from(x) : x); }
+    else { const s = el.value.trim(); if (s === '') { if (r.opt) { r.set(null); el.classList.remove('bad'); r.after && r.after(); return; } el.classList.add('bad'); return; } const x = num(s); if (!isNum(x) || (r.pos !== false && x <= 0 && !r.zero)) { el.classList.add('bad'); return; } el.classList.remove('bad'); v = r.scale ? C.si(x, r.unit) / r.scale : (r.kind ? KIND[r.kind].from(x) : C.si(x, r.unit)); }
     r.set(v); r.after && r.after();
   };
   document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.tm && el.tagName === 'INPUT') commit(el); });
@@ -240,7 +240,7 @@
       const T = q('#abTbl'); if (T) T.innerHTML = '<table class="q"><tr class="gh"><th>Quantity</th><th style="text-align:right">Design</th><th style="text-align:right">As built</th><th style="text-align:right">Deviation</th></tr>'
         + row('Throat diameter, ' + ku('Lmm'), 'throat_diameter', g('throat_diameter', mm), gv('throat_diameter', mm)) + row('Liner wall, ' + ku('Lmm'), 'wall_thickness', g('wall_thickness', mm), gv('wall_thickness', mm)) + row('Channel width round the engine, ' + ku('Lmm'), 'channel_width', g('channel_width', mm), gv('channel_width', mm))
         + row('Channel height, ' + ku('Lmm'), 'channel_height', g('channel_height', mm), gv('channel_height', mm)) + row('Roughness Ra, ' + ku('Lum'), 'roughness_ra', g('roughness_ra', um), gv('roughness_ra', um))
-        + row('Fuel CdA, mm²', 'cda_fuel', g('cda_fuel', v => fmt(v * 1e6, 3)), gv('cda_fuel', v => fmt(v * 1e6, 3))) + row(C.oxName() + ' CdA, mm²', 'cda_ox', g('cda_ox', v => fmt(v * 1e6, 3)), gv('cda_ox', v => fmt(v * 1e6, 3)))
+        + row('Fuel CdA, ' + C.uu('mm²'), 'cda_fuel', g('cda_fuel', v => fmt(C.uv(v * 1e6, 'mm²'), C.conv('mm²') ? 5 : 3)), gv('cda_fuel', v => fmt(C.uv(v * 1e6, 'mm²'), C.conv('mm²') ? 5 : 3))) + row(C.oxName() + ' CdA, ' + C.uu('mm²'), 'cda_ox', g('cda_ox', v => fmt(C.uv(v * 1e6, 'mm²'), C.conv('mm²') ? 5 : 3)), gv('cda_ox', v => fmt(C.uv(v * 1e6, 'mm²'), C.conv('mm²') ? 5 : 3)))
         + row('Fuel tank, L', 'tank_fuel_L', fmt(dv.tank_fuel_L, 1), gv('tank_fuel_L', v => fmt(v, 1))) + row(C.oxName() + ' tank, L', 'tank_ox_L', fmt(dv.tank_ox_L, 0), gv('tank_ox_L', v => fmt(v, 0))) + '</table>'
         + '<div class="hint">Design CdA appears after Predict fire has run. ' + (A.frozen.hw ? 'Predictions use the saved hardware file ' + H(A.frozen.hw) + '.' : 'No hardware file saved yet: predictions use the frozen design values.') + (A.frozen.as_built_updated ? ' Recorded ' + H(fmtWhen(A.frozen.as_built_updated)) + '.' : '') + '</div>';
       this.fromFile();

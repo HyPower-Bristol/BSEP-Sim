@@ -68,7 +68,7 @@
   const missing = v => shown(v).filter(r => r[4] && r[4].need && r[4].need(v) && String(v[r[0]]).trim() === '').map(r => call(r[1], v));
 
   /* lengths are kept in mm and an exit pressure in bar. The form shows the units on the screen. */
-  C.extLens = k => { const r = ROWS.find(x => x[0] === k), u = r && call(r[2], X.v); return /^(mm|bar\(abs\))$/.test(u || '') ? u : ''; };
+  C.extLens = k => { const r = ROWS.find(x => x[0] === k), u = r && call(r[2], X.v); return /^(mm|bar\(abs\)|mm²|MPa)$/.test(u || '') ? u : ''; };
   const formHTML = v => '<table class="q">' + ROWS.map(r => {
     if (r.length === 1) return '<tr class="gh"><th colspan="3">' + r[0] + '</th></tr>';
     const [k, lab, unit, when, o] = r; if (when && !when(v)) return '';
@@ -138,16 +138,51 @@
     const g = C.extGeom(m); if (!g) return null; const at = k => x => C.interp(g.x_mm, g[k], x), x = g.x_mm, xj = m.xmax;
     return Object.assign({}, m, { cx: x, cr: g.r_mm, xmax: x[x.length - 1], rAt: at('r_mm'), wallAt: v => (v <= xj ? m.wallAt(v) : at('t_mm')(v)), hAt: v => (v <= xj ? m.hAt(v) : 0), gxs: m.gxs.concat(x.filter(v => v > xj + 1e-3)) });
   };
-  C.extNote = on => (on ? 'With the extension as last worked out. The flange is not drawn' : 'The engine without the extension: it is drawn once Evaluate has worked it out');
+  /* the flange and bolts of a run, for drawing only, in the units of the task (m). The joint as entered, or where none is entered a sketch: its sizes are
+     proportions of the exit, marked `sketch`, and never printed as values */
+  C.extFlange = d => {
+    const j = ((d.change || {}).structure || {}).joint; if (j) return j;
+    const ro = d.geometry.r_exit_old, th = d.change.thickness, w = Math.max(0.006, 0.15 * ro);
+    return { sketch: true, outer_diameter: 2 * (ro + th + w), thickness: Math.max(0.002, 2 * th), bolt_circle: 2 * (ro + th + 0.55 * w), bolt_stress_area: Math.PI * (0.18 * w) ** 2, n_bolts: 12 };
+  };
+  /* the same in mm, as the drawings use it: x of the joint, ri the bore of the ring on the nozzle (outside its jacket), re that of the ring on the extension */
+  const flangeMM = (d, outer) => {
+    const j = C.extFlange(d), g = d.geometry, ro = g.r_exit_old * 1e3, rb = Math.sqrt(j.bolt_stress_area / Math.PI) * 1e3, Rb = j.bolt_circle * 500, off = j.bolt_offset || [0, 0];
+    return { j, x: g.joint_x * 1e3, t: j.thickness * 1e3, R: j.outer_diameter * 500, Rb, rb, ri: Math.max(ro, Math.min(outer || ro, Rb - rb)), re: ro + d.change.thickness * 1e3, off: [(off[0] || 0) * 1e3, (off[1] || 0) * 1e3],
+      angles: j.bolt_angles || Array.from({ length: j.n_bolts }, (_, i) => 360 * i / j.n_bolts) };
+  };
+  /* both rings cut along the axis, and a bolt at the top and at the bottom of the drawing: X and Y give pixels from mm */
+  const flangeSVG = (F, X_, Y, ink) => {
+    const box = (x0, x1, r0, r1, fill) => '<rect x="' + X_(x0).toFixed(1) + '" y="' + Math.min(Y(r0), Y(r1)).toFixed(1) + '" width="' + Math.max(1, X_(x1) - X_(x0)).toFixed(1) + '" height="' + Math.max(1, Math.abs(Y(r1) - Y(r0))).toFixed(1) + '" fill="' + fill + '" stroke="' + ink + '" stroke-width=".8"' + (F.j.sketch ? ' stroke-dasharray="3 2"' : '') + '/>';
+    const h = 1.6 * F.rb, e = F.t + F.rb;
+    return '<g class="extflange">' + [1, -1].map(s => box(F.x - F.t, F.x, s * F.ri, s * F.R, '#cfd4dc') + box(F.x, F.x + F.t, s * F.re, s * F.R, '#c4b5fd')
+      + box(F.x - e, F.x + e, s * (F.Rb - F.rb), s * (F.Rb + F.rb), '#5b6270') + box(F.x - e, F.x - F.t, s * (F.Rb - h), s * (F.Rb + h), '#5b6270') + box(F.x + F.t, F.x + e, s * (F.Rb - h), s * (F.Rb + h), '#5b6270')).join('') + '</g>';
+  };
+  const ran = () => { const t = A.tk.ext; return t && t.d && t.d.geometry && !t.busy && X.ran === sigOf(load()) ? t.d : null; };
+  const outerAt = (m, x) => m.rAt(x) + m.wallAt(x) + m.hAt(x) + m.shellT;
+  /* over the section of the main view (view.js): e is the drawing it was made with */
+  C.extSection = (e, m) => { const d = ran(); if (!d) return ''; const F = flangeMM(d, outerAt(m, d.geometry.joint_x * 1e3)); return flangeSVG(F, e.X, r => e.cy - r * e.s * e.vs, '#0e1117'); };
+  /* the same as solids of the 3-D view (view3d.js, meshes as views3.js makes them) */
+  C.extSolids = m => {
+    const d = ran(), S = C.views && C.views.solid; if (!d || !S) return null;
+    const F = flangeMM(d, outerAt(m, d.geometry.joint_x * 1e3)), key = ['extflange', F.x, F.ri, F.re, F.R, F.t, F.Rb, F.rb, F.angles, F.off, F.j.sketch].join('|');
+    const ring = (ri, x0, x1) => S.turn([[x0, ri], [x1, ri], [x1, F.R], [x0, F.R]], { n: 96 });
+    const bolt = a => { const y = F.off[1] + F.Rb * Math.sin(a * Math.PI / 180), z = F.off[0] + F.Rb * Math.cos(a * Math.PI / 180), bar = (x0, x1, r) => S.bar([x0, y, z], [x1, y, z], r, 0, { n: 24 });
+      return S.join(bar(F.x - F.t - 2, F.x + F.t + 2, F.rb), bar(F.x - F.t - 3, F.x - F.t, 1.6 * F.rb), bar(F.x + F.t, F.x + F.t + 3, 1.6 * F.rb)); };
+    const part = (s, o) => Object.assign({ key, P: s.P, N: s.N, turn: v => v, shift: [0, 0, 0] }, o);
+    return { 'extj-nozzle': part(ring(F.ri, F.x - F.t, F.x), { group: 'mach' }), 'extj-ext': part(ring(F.re, F.x, F.x + F.t), { group: 'fit', fin: ['#8b7bd8', 0.45, 0.2, 0, 0] }), 'extj-bolts': part(S.join(...F.angles.map(bolt)), { group: 'fit', paint: [0.3, 0.32, 0.36] }) };
+  };
+  C.extNote = on => { if (!on) return 'The engine without the extension: it is drawn once Evaluate has worked it out'; const d = ran(); return 'With the extension as last worked out. ' + (d && C.extFlange(d).sketch ? 'Flange and bolts: sketch, no sizes are entered' : 'Flange and bolts as entered, bolt heads and nuts are a sketch'); };
 
-  /* ---- drawing: half section of the chamber and the extension ---- */
+  /* ---- drawing: section of the chamber and the extension ---- */
   const sectionSVG = (d, W) => {
-    const g = d.geometry, p = g.contour_xr, x0 = p[0][0], x1 = p[p.length - 1][0], rm = Math.max(...p.map(a => a[1])), m = 14, sc = Math.min((W - 2 * m) / (x1 - x0), 95 / rm), Hh = 2 * rm * sc + 2 * m + 16, ox = (W - (x1 - x0) * sc) / 2, cy = m + rm * sc;
+    const g = d.geometry, p = g.contour_xr, x0 = p[0][0], x1 = p[p.length - 1][0], F = flangeMM(d), rm = Math.max(...p.map(a => a[1]), (F.R + Math.abs(F.off[1])) / 1e3), m = 14, sc = Math.min((W - 2 * m) / (x1 - x0), 95 / rm), Hh = 2 * rm * sc + 2 * m + 16, ox = (W - (x1 - x0) * sc) / 2, cy = m + rm * sc;
     const P = (a, s) => (ox + (a[0] - x0) * sc).toFixed(1) + ' ' + (cy - s * a[1] * sc).toFixed(1), line = (a, s) => a.map((b, i) => (i ? 'L' : 'M') + P(b, s)).join(''), xj = g.joint_x, old = p.filter(a => a[0] <= xj + 1e-9), add = p.filter(a => a[0] >= xj - 1e-9);
     let h = ''; [1, -1].forEach(s => { h += '<path d="' + line(old, s) + '" fill="none" stroke="' + cv('--ink') + '" stroke-width="1.6"/><path d="' + line(add, s) + '" fill="none" stroke="' + cv('--a-extension') + '" stroke-width="2.6"/>'; });
     const X_ = v => (ox + (v - x0) * sc).toFixed(1), rj = g.r_exit_old;
     h += '<line x1="' + ox.toFixed(1) + '" x2="' + X_(x1) + '" y1="' + cy + '" y2="' + cy + '" stroke="' + cv('--axis') + '" stroke-dasharray="8 3 2 3"/><line x1="' + X_(xj) + '" x2="' + X_(xj) + '" y1="' + (cy - rj * sc - 5).toFixed(1) + '" y2="' + (cy + rj * sc + 5).toFixed(1) + '" stroke="' + cv('--ink2') + '" stroke-dasharray="3 3"/>'
       + '<text x="' + X_(xj) + '" y="' + (Hh - 4).toFixed(1) + '" text-anchor="middle" class="tick" fill="' + cv('--ink2') + '">joint</text>';
+    h += flangeSVG(F, v => ox + (v / 1e3 - x0) * sc, r => cy - r / 1e3 * sc, cv('--ink')) + '<text x="' + X_(xj) + '" y="11" text-anchor="middle" class="tick" fill="' + cv('--ink2') + '">' + (F.j.sketch ? 'flange and bolts: sketch' : 'flange and bolts') + '</text>';
     return mx.svg(W, Hh, h);
   };
 

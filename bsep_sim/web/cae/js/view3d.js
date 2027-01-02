@@ -524,6 +524,7 @@
     const F = (engine.cfg && engine.cfg.fittings) || {}, K = (engine.cfg && engine.cfg.collector) || {}, man = K.route === 'manifold', g = this.g, gl = this.gl, out = [], want = {};
     if (!C.FIT || !g) return out; this.fitCache = this.fitCache || {}; const redraw = () => this.invalidate(), bare = this.solids;      // `solids`: a picture of a part brings its own (js/views3.js)
     if (bare) Object.assign(want, bare());
+    else if (this.extParts) Object.assign(want, this.extParts);      /* the flange and bolts of a nozzle extension (st_extension.js) */
     /* a mesh whose positions are already in view coordinates */
     const asIs = M => ({ P: M.positions, N: M.normals, turn: v => v, shift: [0, 0, 0] });
     const solid = hero && hero.meshes.some(M => /^body-/.test(M.name));      // the solid engine brings its own raised engraving, and the two walls of the build-up
@@ -846,7 +847,7 @@
     attach(S, vp); noteWipe(vp);
     S.opts.test = test; S.opts.title = (engine.cfg && engine.cfg.name) || 'engine'; S.model = m; S.msg.hidden = true; S.msg.innerHTML = '';
     const cool = engine.cfg && (engine.cfg.cooling || []).length, t = cool ? taskG() : null;
-    const long = !test && A.stage === 'extension' && C.extGeom ? C.extGeom(m, t && t.d) : null; S.opts.ext = !test && A.stage === 'extension' ? C.extNote(!!long) : '';
+    const long = !test && A.stage === 'extension' && C.extGeom ? C.extGeom(m, t && t.d) : null; S.opts.ext = !test && A.stage === 'extension' ? C.extNote(!!long) : ''; S.extParts = long && C.extSolids(m);
     if (long) setGeom(S, long); else if (!cool) setGeom(S, fallbackG(m)); else if (t.d) setGeom(S, t.d); else if (!S.g && t.prev) setGeom(S, t.prev);
     if (cool && !long && !t.d) S.fail(t.err ? t.err : S.g ? 'Updating the 3-D geometry' : 'Building the 3-D geometry', !t.err);
     const st = A.stage, f = A.field[st]; if (S.stageSeen !== st + '|' + f) { S.stageSeen = st + '|' + f; S.override = null; }

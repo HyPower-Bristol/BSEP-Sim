@@ -17,7 +17,7 @@
     if (!t.d) return { why: RUN };
     const d = t.d, g = d.geometry, xr = g.contour_xr.map(p => [p[0] * 1e3, p[1] * 1e3]), xj = g.joint_x * 1e3, add = [[xj, g.r_exit_old * 1e3]].concat(xr.filter(p => p[0] > xj + 1e-6));
     const step = Math.max(1, Math.floor(add.length / 90)), line = add.filter((p, i) => !(i % step) || i === add.length - 1);
-    return { d, g, xj, line, xe: line[line.length - 1][0], re: g.r_exit_new * 1e3, ro: g.r_exit_old * 1e3, th: d.change.thickness * 1e3, joint: (d.change.structure || {}).joint || null, stale: !other && C.extState().status === 'stale' };
+    return { d, g, xj, line, xe: line[line.length - 1][0], re: g.r_exit_new * 1e3, ro: g.r_exit_old * 1e3, th: d.change.thickness * 1e3, joint: (d.change.structure || {}).joint || null, fl: C.extFlange(d), stale: !other && C.extState().status === 'stale' };
   };
   /* a value placed in px. With a compared design it gets that design's value in brackets */
   const val = (d, x, y, t, o) => d.textPx(x, y, d.both(t, (o || {}).f), o);
@@ -29,15 +29,18 @@
   const engineCut = (d, m, o) => { const xs = m.gxs; (o && o.half ? [1] : [1, -1]).forEach(s => d.path(xs.map(x => [x, s * m.rAt(x)]).concat(xs.slice().reverse().map(x => [x, s * outer(m, x)])), { fill: d.hatch(V.COL.liner, s < 0), c: 'ink', w: 1, close: true })); };
   const shell = (d, r, o) => { o = o || {}; (o.half ? [1] : [1, -1]).forEach(s => d.path(r.line.map(p => [p[0], s * p[1]]).concat(r.line.slice().reverse().map(p => [p[0], s * (p[1] + r.th)])), { fill: '#c4b5fd', c: EXT, w: 1.2, close: true, f: 'ex.thick' })); };
   const axis = (d, a, b) => d.path([[a, 0], [b, 0]], { c: 'soft', dash: '14 3 2 3', w: 0.8, same: true });
-  const flange = (d, r, s) => { const j = r.joint; if (!j) return; const R = j.outer_diameter * 500, t = j.thickness * 1e3; [1, -1].filter(k => !s || k === s).forEach(k => [[-t, 0], [0, t]].forEach(([a, b], i) => d.path([[r.xj + a, k * (r.ro + (i ? r.th : 0))], [r.xj + a, k * R], [r.xj + b, k * R], [r.xj + b, k * (r.ro + (i ? r.th : 0))]], { fill: i ? '#c4b5fd' : '#cfd4dc', c: 'ink', w: 1, close: true, f: 'ex.flangeT' }))); };
-  const jointBox = m => { if (!on()) return null; const r = res(m); if (r.why) return [m.xmax - 5, 0, m.xmax, outer(m, m.xmax)]; return [r.xj - 6, 0, r.xj + 6, (r.joint ? r.joint.outer_diameter * 500 : r.ro + r.th) + 1]; };
+  const flange = (d, r, s) => { const j = r.fl; const R = j.outer_diameter * 500, t = j.thickness * 1e3; [1, -1].filter(k => !s || k === s).forEach(k => [[-t, 0], [0, t]].forEach(([a, b], i) => d.path([[r.xj + a, k * (r.ro + (i ? r.th : 0))], [r.xj + a, k * R], [r.xj + b, k * R], [r.xj + b, k * (r.ro + (i ? r.th : 0))]], { fill: i ? '#c4b5fd' : '#cfd4dc', c: 'ink', w: 1, close: true, f: 'ex.flangeT', dash: j.sketch ? '3 2' : undefined })));
+    /* a bolt at the top and the bottom of the cut, through both rings */
+    const Rb = j.bolt_circle * 500, rb = Math.sqrt(j.bolt_stress_area / Math.PI) * 1e3, bx = (x0, x1, y0, y1) => d.path([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], { fill: '#5b6270', c: 'ink', w: 0.8, close: true, f: 'ex.boltArea' });
+    [1, -1].filter(k => !s || k === s).forEach(k => { bx(r.xj - t - rb, r.xj + t + rb, k * (Rb - rb), k * (Rb + rb)); bx(r.xj - t - rb, r.xj - t, k * (Rb - 1.6 * rb), k * (Rb + 1.6 * rb)); bx(r.xj + t, r.xj + t + rb, k * (Rb - 1.6 * rb), k * (Rb + 1.6 * rb)); }); };
+  const jointBox = m => { if (!on()) return null; const r = res(m); if (r.why) return [m.xmax - 5, 0, m.xmax, outer(m, m.xmax)]; return [r.xj - 6, 0, r.xj + 6, (r.fl.outer_diameter * 500) + 1]; };
 
   /* ================================================ 11.1 ================================================ */
   const onNozzle = { id: 'extcut', title: 'Extension on the nozzle', wide: true, h: 360, box: jointBox, sub: m => 'cut along the axis, to scale' + stale(res(m)),
     draw(d, m) {
-      const r = res(m); if (r.why) return r.why; const g = r.g, R = Math.max(r.re + r.th, r.joint ? r.joint.outer_diameter * 500 : 0, outer(m, m.xmin)), small = d.W < 520;
+      const r = res(m); if (r.why) return r.why; const g = r.g, R = Math.max(r.re + r.th, r.fl.outer_diameter * 500, outer(m, m.xmin)), small = d.W < 520;
       d.frame(m.xmin, -R, r.xe, R, { pad: [46, small ? 14 : 110, 62, small ? 14 : 30] }); engineCut(d, m); shell(d, r); flange(d, r); axis(d, m.xmin - 4, r.xe + 4);
-      d.path([[r.xj, -R - 2], [r.xj, R + 2]], { c: EXT, dash: '5 4', w: 1.2, same: true }); d.note(r.xj, R, -14, -18, 'Joint at x = ' + mm(r.xj), { f: 'ex.val' });
+      d.path([[r.xj, -R - 2], [r.xj, R + 2]], { c: EXT, dash: '5 4', w: 1.2, same: true }); d.note(r.xj, R, -14, -18, 'Joint at x = ' + mm(r.xj), { f: 'ex.val' }); if (r.fl.sketch) d.note(r.xj, -r.fl.outer_diameter * 500, 30, 14, 'Flange and bolts: sketch', { f: 'ex.flange' });
       d.dim([r.xj, -R], [r.xe, -R], -18, 'Added ' + mm(g.added_length * 1e3), { f: 'ex.val', along: 'x' }); if (!small) d.dim([m.xmin, -R], [r.xj, -R], -18, 'Engine ' + mm(r.xj - m.xmin, 0), { along: 'x' });
       d.dim([r.xe, -r.re], [r.xe, r.re], small ? 12 : -16, small ? 'Ø' + mm(2 * r.re, 0) : 'Exit Ø' + mm(2 * r.re), { f: 'ex.val', along: 'y', side: small ? -1 : 1 });
       if (!small) d.dim([r.xj, -r.ro], [r.xj, r.ro], 30, 'Ø' + mm(2 * r.ro), { along: 'y', side: -1, pos: 0.7 });
@@ -51,21 +54,21 @@
   /* a bolt at the angle a, from x0 to x1, at the diameter of its stress area. The angle is that of the bolt table: 0 to the side, 90 up */
   const boltAt = (j, a, x0, x1, k) => { const off = j.bolt_offset || [0, 0], R = j.bolt_circle * 500, y = (off[1] || 0) * 1e3 + R * Math.sin(a * Math.PI / 180), z = (off[0] || 0) * 1e3 + R * Math.cos(a * Math.PI / 180); return S().bar([x0, y, z], [x1, y, z], Math.sqrt(j.bolt_stress_area / Math.PI) * 1e3 * (k || 1), 0, { n: 24 }); };
   const ring = (j, ri, x0, x1, o) => S().turn([[x0, ri], [x1, ri], [x1, j.outer_diameter * 500], [x0, j.outer_diameter * 500]], o);
-  const keyOf = r => [r.xj, r.xe, r.re, r.th, r.joint && JSON.stringify(r.joint)].join();
+  const keyOf = r => [r.xj, r.xe, r.re, r.th, JSON.stringify(r.fl)].join();
   const joined = (r, o) => {
-    const j = r.joint, t = j && j.thickness * 1e3, key = keyOf(r), out = [Object.assign({ id: 'ext', key, fin: ['#8b7bd8', 0.45, 0.2, 0, 0] }, shellSolid(r, 0, undefined, o))];
-    if (j) out.push(Object.assign({ id: 'f1', key, group: 'mach' }, ring(j, r.ro, r.xj - t, r.xj, o)), Object.assign({ id: 'f2', key, fin: ['#8b7bd8', 0.45, 0.2, 0, 0] }, ring(j, r.ro + r.th, r.xj, r.xj + t, o)),
+    const j = r.fl, t = j.thickness * 1e3, key = keyOf(r), out = [Object.assign({ id: 'ext', key, fin: ['#8b7bd8', 0.45, 0.2, 0, 0] }, shellSolid(r, 0, undefined, o))];
+    out.push(Object.assign({ id: 'f1', key, group: 'mach' }, ring(j, r.ro, r.xj - t, r.xj, o)), Object.assign({ id: 'f2', key, fin: ['#8b7bd8', 0.45, 0.2, 0, 0] }, ring(j, r.ro + r.th, r.xj, r.xj + t, o)),
       Object.assign({ id: 'bolts', key, paint: [0.3, 0.32, 0.36] }, S().join(...bolts(j).filter(a => !(o && o.from) || Math.cos(a * Math.PI / 180) <= 0.01).map(a => S().join(boltAt(j, a, r.xj - t - 2, r.xj + t + 2), boltAt(j, a, r.xj - t - 3, r.xj - t, 1.6), boltAt(j, a, r.xj + t, r.xj + t + 3, 1.6))))));
     return out;
   };
   const engine3 = { id: 'ext3d', title: 'Engine with the extension', wide: true, h: 380, box: jointBox, sub: () => '3-D, the extension in violet, drag to turn',
     cad: m => {
-      const r = res(m); if (r.why) return r.why; const len = r.xe - m.xmin, R = Math.max(r.re, r.joint ? r.joint.outer_diameter * 500 : 0);
+      const r = res(m); if (r.why) return r.why; const len = r.xe - m.xmin, R = Math.max(r.re, r.fl.outer_diameter * 500);
       return { look: [30, 20], at: [(m.xmin + r.xe) / 2, 0, 0], span: 2.9 * R + 0.25 * len, wide: 1.22 * len, cut: 90, solids: () => joined(r, { from: 180, to: 360, n: 72 }) };
     },
     draw(d, m) {
       const r = res(m); if (r.why || !d.at) return; const x = (r.xj + r.xe) / 2;
-      d.note(...d.at([x, rAt(r, x) + r.th, 0]), -20, -34, 'Extension, ' + fmt(r.d.mass.mass_kg * 1e3, 0) + ' g shell', { f: 'ex.thick' }); d.note(...d.at([r.xj, -(r.joint ? r.joint.outer_diameter * 500 : r.ro + r.th), 0]), -40, 30, r.joint ? 'Bolted joint' : 'Joint, no flange entered', { f: 'ex.flange' });
+      d.note(...d.at([x, rAt(r, x) + r.th, 0]), -20, -34, 'Extension, ' + fmt(r.d.mass.mass_kg * 1e3, 0) + ' g shell', { f: 'ex.thick' }); d.note(...d.at([r.xj, -r.fl.outer_diameter * 500, 0]), -40, 30, r.joint ? 'Bolted joint' : 'Flange and bolts: sketch', { f: 'ex.flange' });
     } };
   V.add('11.1', [onNozzle, Object.assign({}, engine3, { when: m => on() })]);
 
@@ -188,13 +191,13 @@
   /* ================================================ the picture of the engine with the extension on it (js/focus.js) ================================================ */
   /* before there is one: the cone that goes on from the nozzle to twice its area, dashed */
   const trial = m => { const a = m.rAt(m.xmax), b = a * Math.SQRT2, s = Math.max(0.1, (m.rAt(m.xmax) - m.rAt(m.xmax - 2)) / 2); return { x: m.xmax + (b - a) / s, a, b }; };
-  const fRoom = (m, W) => { const r = res(m), add = (r.why ? trial(m).x : r.xe) - m.xmax, R = r.why ? trial(m).b : Math.max(r.re + r.th, r.joint ? r.joint.outer_diameter * 500 : 0), L = m.xmax - m.x0inj, k = (W - 60) / (L + add); return [Math.max(0, (R - m.rmax) * k * 0.9), add * k, Math.max(0, (R - m.rmax) * k * 0.9), 0]; };
+  const fRoom = (m, W) => { const r = res(m), add = (r.why ? trial(m).x : r.xe) - m.xmax, R = r.why ? trial(m).b : Math.max(r.re + r.th, r.fl.outer_diameter * 500), L = m.xmax - m.x0inj, k = (W - 60) / (L + add); return [Math.max(0, (R - m.rmax) * k * 0.9), add * k, Math.max(0, (R - m.rmax) * k * 0.9), 0]; };
   const pageX = (ids, tags, paint) => C.focus && C.focus.add(ids, { room: fRoom, note: m => (res(m).why ? 'dashed: a cone to twice the exit area' : ''),
     draw(d, m) {
       const r = res(m); if (r.why) { const t = trial(m); [1, -1].forEach(s => d.path([[m.xmax, s * t.a], [t.x, s * t.b]], { c: 'ink', dash: '6 4', w: 1.6 })); d.path([[t.x, -t.b], [t.x, t.b]], { c: 'ink', dash: '6 4', w: 1 }); return; }
       if (paint) paint(d, m, r); else shell(d, r); flange(d, r); d.path([[r.xj, -r.ro - 6], [r.xj, r.ro + 6]], { c: '#ffe27a', dash: '5 4', w: 1.4 });
     },
-    tags: m => { const r = res(m), p = m.t1.perf, E = { x: m.xmax, r: m.rAt(m.xmax) }, t = r.why && trial(m); return r.why ? [{ t: 'Exit now', v: 'Ø' + mm(2 * m.rAt(m.xmax)) + ', area ratio ' + fmt(p.eps, 1), ...E }, { t: 'Exit pressure', v: kd('P', p.pe, 2) + ' ' + ku('P') + '(abs)', ...E, low: true }, { t: on() ? 'Extension' : 'Not added', v: on() ? (/Calculating/.test(r.why) ? 'calculating' : 'press Evaluate') : 'it goes on here', x: t.x, r: t.b }] : tags(m, r, { x: r.xj, r: r.joint ? r.joint.outer_diameter * 500 : r.ro + r.th }, { x: r.xe, r: r.re }, { x: (r.xj + r.xe) / 2, r: rAt(r, (r.xj + r.xe) / 2) }).filter(Boolean); } }, 'plain');
+    tags: m => { const r = res(m), p = m.t1.perf, E = { x: m.xmax, r: m.rAt(m.xmax) }, t = r.why && trial(m); return r.why ? [{ t: 'Exit now', v: 'Ø' + mm(2 * m.rAt(m.xmax)) + ', area ratio ' + fmt(p.eps, 1), ...E }, { t: 'Exit pressure', v: kd('P', p.pe, 2) + ' ' + ku('P') + '(abs)', ...E, low: true }, { t: on() ? 'Extension' : 'Not added', v: on() ? (/Calculating/.test(r.why) ? 'calculating' : 'press Evaluate') : 'it goes on here', x: t.x, r: t.b }] : tags(m, r, { x: r.xj, r: r.fl.outer_diameter * 500 }, { x: r.xe, r: r.re }, { x: (r.xj + r.xe) / 2, r: rAt(r, (r.xj + r.xe) / 2) }).filter(Boolean); } }, 'plain');
   pageX('extension 11.1', (m, r, J, E, M) => [{ t: 'Joint', v: 'Ø' + mm(2 * r.ro), ...J }, { t: 'New exit', v: 'Ø' + mm(2 * r.re) + ', area ratio ' + fmt(r.g.eps_new, 1), ...E, f: 'ex.val' }, { t: 'Added length', v: mm(r.g.added_length * 1e3), ...M, low: true }, { t: 'Wall', v: mm(r.th), ...E, low: true, f: 'ex.thick' }]);
   pageX('11.2', (m, r, J, E) => { const L = rows(r), z = zt == null ? 0 : Math.max(0, zt), xs = sepX(L.ext, z), F0 = atZ(L.old, z, 'thrust'), F1 = atZ(L.ext, z, 'thrust'), at = ' at ' + fmt(z, 1) + ' km', co = r.d.sea_level.crossover; return [xs != null ? { t: 'Flow leaves the wall' + at, v: 'Ø' + mm(2 * rAt(r, xs)), x: xs, r: rAt(r, xs), bad: true } : { t: 'Flows full' + at, v: 'to the lip', ...E }, { t: 'Without it', v: Fn(F0), ...J, low: true }, { t: 'With it', v: Fn(F1) + ', ' + pct(100 * (F1 / F0 - 1)), ...E, low: true, bad: F1 < F0 }, co && co.z != null && { t: 'More thrust above', v: fmt(co.z / 1e3, 1) + ' km', x: r.xj, r: r.ro }]; });
   const warm = (d, m, r) => { const t = temps(r); shell(d, r); if (!t) return; const [lo, hi] = range(r), w = Math.max(r.th, 5 / d.s); r.line.slice(1).forEach((p, i) => { const a = r.line[i], c = V.ramp(C.interp(t.x, t.T, (a[0] + p[0]) / 2), lo, hi); [1, -1].forEach(s => d.path([[a[0], s * a[1]], [p[0], s * p[1]], [p[0], s * (p[1] + w)], [a[0], s * (a[1] + w)]], { fill: c, c: 'none' })); }); };

@@ -20,7 +20,7 @@ This stage bolts a longer nozzle onto the finished engine. The chamber, throat, 
 
 Cut-backs and swaps are on the [Nozzle stage](nozzle.md), because they change the nozzle itself.
 
-After a run the section and the 3-D view draw the extension on the engine, without its flange. Change an input and it goes until you run again.
+After a run the section and the 3-D view draw the extension on the engine, with its flange and bolts. With **Bolted flange** set to **Check it** they have the diameters, ring thickness, bolt count, angles and stress area you entered. Bolt heads and nuts are a sketch. With no flange entered the whole joint is a sketch, and is labelled so. The drawing changes no check and no result. Change an input and it goes until you run again.
 
 ## Read the result
 

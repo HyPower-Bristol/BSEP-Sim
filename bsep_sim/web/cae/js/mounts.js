@@ -33,6 +33,7 @@
     temperature: ['Temperature of the printed lugs', 200, 1500, 'T'], actuator_force: ['Actuator stall force', 1, 100000, 'F'],
     part_yield: ['Separate parts and pins: yield strength', 10, 3000, 'MPa'], part_uts: ['Separate parts and pins: ultimate strength', 10, 3000, 'MPa'], part_E: ['Separate parts: Young\u2019s modulus', 1, 450, 'GPa'] };
   const PA = { MPa: 1e6, GPa: 1e9 };
+  const imp = unit => (typeof IMPERIAL !== 'undefined' && typeof U !== 'undefined' ? IMPERIAL.conv(unit, U) : null);      /* MPa in ksi, kg in lb */
   /* what the strength checks need, after the shape of each kind */
   const LOADS = 'load_factor load_share vibration_asd natural_frequency vibration_q engine_mass ', VEH = ' vehicle_t vehicle_yield vehicle_uts';
   const NEEDS = { lugs: LOADS + 'pin_clamp temperature part_yield part_uts' + VEH, struts: LOADS + 'pin_clamp temperature part_yield part_uts part_E' + VEH, plate: LOADS + 'part_yield part_uts bolt_proof bolt_uts' + VEH,
@@ -56,11 +57,11 @@
     const at = GROUPS.map(() => '');
     if (COUNT[type]) at[0] += row(COUNT[type][3], input('count', fmt(mount.count), COUNT[type][1], COUNT[type][2]));
     for (const key of (SHOWN[type] + ' ' + NEEDS[type]).split(' ')) {
-      const [label, lo, hi, unit] = FIELDS[key], v = mount[key], show = x => (unit === 'mm' ? fmt(L.to(x / 1000)) : x);
+      const [label, lo, hi, unit] = FIELDS[key], v = mount[key], c = imp(unit), show = x => (unit === 'mm' ? fmt(L.to(x / 1000)) : c ? fmt(c.f(x)) : x);
       const lim = x => (K[unit] ? fmt(K[unit].to(x)) : show(x));
-      const value = v === null || v === undefined ? '' : unit === 'mm' ? fmt(L.to(v)) : unit === '%' ? fmt(v * 100) : K[unit] ? fmt(K[unit].to(v)) : fmt(v / (PA[unit] || 1));
-      const [name, blank] = ((LABEL[type] || {})[key] || label).split(/ \((?=blank: )|\)$/), g = GROUPS.findIndex(x => x[1] && x[1].test(key));
-      at[Math.max(g, 0)] += row(name + (blank ? '<small>' + blank + '</small>' : ''), input(key, value, lim(lo), lim(hi)), unit === 'mm' ? L.u() : unit === 'x' ? 'times' : K[unit] ? K[unit].u() : unit);
+      const value = v === null || v === undefined ? '' : unit === 'mm' ? fmt(L.to(v)) : unit === '%' ? fmt(v * 100) : K[unit] ? fmt(K[unit].to(v)) : fmt(c ? c.f(v / (PA[unit] || 1)) : v / (PA[unit] || 1));
+      const [name, blank] = ((LABEL[type] || {})[key] || label).replace(/(class 8\.8: )(\d+)/, (m, a, x) => a + (c ? fmt(Math.round(c.f(+x))) : x)).split(/ \((?=blank: )|\)$/), g = GROUPS.findIndex(x => x[1] && x[1].test(key));
+      at[Math.max(g, 0)] += row(name + (blank ? '<small>' + blank + '</small>' : ''), input(key, value, lim(lo), lim(hi)), unit === 'mm' ? L.u() : unit === 'x' ? 'times' : K[unit] ? K[unit].u() : c ? c.u : unit);
     }
     return t + '<div class="mgs">' + GROUPS.map((x, i) => (at[i] ? '<div class="mg"><b>' + x[0] + '</b>' + at[i] + '</div>' : '')).join('') + '</div>';
   }
@@ -115,6 +116,7 @@
     const unit = FIELDS[k] && FIELDS[k][3];
     if ((unit === 'T' || unit === 'F') && v !== '') v = KIND[unit].from(Number(v));
     if (FIELDS[k] && FIELDS[k][3] === 'mm' && v !== '') v = KIND.Lmm.from(Number(v)) * 1000;      // shown in the unit in use, edited in mm
+    const c = imp(unit); if (c && unit !== 'T' && unit !== 'F' && unit !== 'mm' && v !== '') v = c.inv(Number(v));
     apply(mountEdit(spec(), k, v));
   });
   C.branch('9.13', { act: { label: 'Show in 3-D', run: () => { C.BODY.show(); const v = C.view3d.stageView(); if (v) v.fit(); }, off: () => (spec() ? '' : 'Choose a mount first') }, key: () => (spec() ? TYPES.find(x => x[0] === spec().type)[1].toLowerCase() : 'none'), st: () => ['idle', ''] });
