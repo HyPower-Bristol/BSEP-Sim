@@ -80,7 +80,7 @@
     draw(d, m) {
       const sv = surv(m); if (!sv) return noSurv(m); const c = cell(d, m, m.xt, { gas: 0.9 }); if (!c) return noCell; const e = c.e, w = c.w / 2, tw = c.tw, h = c.h;
       const mid = c.px(0, tw + h / 2); [[0, tw], [0, tw + h], [-w, tw + h / 2], [w, tw + h / 2]].forEach(a => { const q = c.px(a[0], a[1]); arrow(d, [mid[0] + (q[0] - mid[0]) * 0.25, mid[1] + (q[1] - mid[1]) * 0.25], [mid[0] + (q[0] - mid[0]) * 0.95, mid[1] + (q[1] - mid[1]) * 0.95], COL.cool); });
-      const row = (k, pt, f) => { const r = sv.members.find(a => a.member === k); if (!r) return null; const one = (n, a) => n + ' ' + fmt(a.stress_MPa, 0) + ' of ' + fmt(a.allow_MPa, 0) + ' MPa'; return [pt, [PART[k], one('proof', r.proof), one('burst', r.burst)], f, Math.min(r.proof.MS, r.burst.MS) < 0 ? 'bad' : 'ink']; };
+      const row = (k, pt, f) => { const r = sv.members.find(a => a.member === k); if (!r) return null; const S = v => fmt(C.uv(v, 'MPa'), C.conv('MPa') ? 1 : 0), one = (n, a) => n + ' ' + S(a.stress_MPa) + ' of ' + S(a.allow_MPa) + ' ' + C.uu('MPa'); return [pt, [PART[k], one('proof', r.proof), one('burst', r.burst)], f, Math.min(r.proof.MS, r.burst.MS) < 0 ? 'bad' : 'ink']; };
       c.labels([row('closeout_hoop', [0.6 * e, c.H - c.co * 0.3], 'co pf bf'), row('closeout_panel', [0, c.H - c.co * 0.75], 'co pf bf'), row('ring_composite', [0.75 * e, tw + h + c.co * 0.1], 'meop'), row('rib', [(w + e) / 2, tw + h / 2], 'pr'), row('liner_ligament', [0.3 * e, tw / 2], 'pr')]);
     }
   };

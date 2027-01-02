@@ -35,16 +35,17 @@
   }
 
   /* ---- free text ---- */
-  const NUM = '\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:e[-+]?\\d+)?', SEP = ' to | and | -> | × |\\/|-|\u2013', LIST = '[-+\u2212]?' + NUM + '(?:(?:' + SEP + ')[-+\u2212]?' + NUM + ')*';
+  const NUM = '\\d+(?:,\\d{3})*(?:\\.\\d+)?(?:e[-+]?\\d+)?', SEP = ' to | and | -> | [<>] | × |\\/|-|\u2013|, (?=[-+\u2212]?' + NUM + '(?:, [-+\u2212]?' + NUM + ')* and [-+\u2212]?\\d)', LIST = '[-+\u2212]?' + NUM + '(?:(?:' + SEP + ')[-+\u2212]?' + NUM + ')*';
   const UNITS = [...BY.keys()].sort((a, b) => b.length - a.length).map(u => u.replace(/[()/]/g, '\\$&')).join('|');
   const TXT = new RegExp('(^|[\\s(\\[=~<>|±:,;×≤≥Ø])(' + LIST + ')([\\s\u00a0\u202f])(' + UNITS + ')(?![\\w²³·^*√/]|-[A-Za-z]| m[\\^²³/])', 'g');
-  const CUT = new RegExp('(' + SEP + ')(?=[-+\u2212]?\\d)'), PURE = new RegExp('^\\s*(' + LIST + ')\\s*$');
+  const CUT = new RegExp('(?<!\\de)(' + SEP + ')(?=[-+\u2212]?\\d)'), PURE = new RegExp('^\\s*(' + LIST + ')\\s*$');
   /* one number as it is written, times k, to as many significant figures as it had (at least two) */
   function scaled(s, k) {
     const neg = /^[-\u2212]/.test(s), plus = s[0] === '+', body = s.replace(/^[-+\u2212]/, ''), v = parseFloat(body.replace(/,/g, '')); if (!Number.isFinite(v)) return s;
     const digits = body.replace(/e.*$/, '').replace(/[.,]/g, '').replace(/^0+/, ''), sf = Math.max(2, Math.min(8, digits.length)), y = v * k;
     let out = '0';
-    if (y) { const e = Math.floor(Math.log10(Math.abs(y))), dp = Math.max(0, Math.min(8, sf - 1 - e)); out = y.toFixed(dp); if (dp && !/\.\d/.test(s)) out = out.replace(/\.?0+$/, ''); if (/,/.test(s) || Math.abs(y) >= 1e4) out = out.replace(/^\d+/, d => d.replace(/\B(?=(\d{3})+$)/g, ',')); }
+    if (y && /e/i.test(body)) out = y.toExponential(sf - 1);
+    else if (y) { const e = Math.floor(Math.log10(Math.abs(y))), dp = Math.max(0, Math.min(8, sf - 1 - e)); out = y.toFixed(dp); if (dp && !/\.\d/.test(s)) out = out.replace(/\.?0+$/, ''); if (/,/.test(s) || Math.abs(y) >= 1e4) out = out.replace(/^\d+/, d => d.replace(/\B(?=(\d{3})+$)/g, ',')); }
     return (neg && +out !== 0 ? (s[0] === '-' ? '-' : '\u2212') : plus ? '+' : '') + out;
   }
   const list = (s, k) => s.split(CUT).map((p, i) => (i % 2 ? p : scaled(p, k))).join('');
@@ -69,6 +70,8 @@
   const done = new Map();      /* text node -> [as the page wrote it, as it is shown] */
   const write = (n, v) => { if (v === n.nodeValue) return; const had = done.get(n); done.set(n, [had && had[1] === n.nodeValue ? had[0] : n.nodeValue, v]); n.nodeValue = v; };
   const fresh = n => { const had = done.get(n); return !had || had[1] !== n.nodeValue; };      /* not yet converted by us */
+  const orig = n => (fresh(n) ? n.nodeValue : done.get(n)[0]);      /* as the page wrote it */
+  const back = n => { if (n && !fresh(n)) n.nodeValue = done.get(n)[0]; };
   const skipped = n => { const e = n.nodeType === 1 ? n : n.parentElement; return !e || !!e.closest(SKIP); };
   const textNodes = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = []; let n; while ((n = w.nextNode())) if (n.nodeValue.trim() && !skipped(n)) out.push(n); return out; };
   /* the one text node of an element that holds nothing but a number, or null */
@@ -79,35 +82,40 @@
   /* <b>12</b><u>MPa</u> */
   function beside(el) {
     for (const u of [el, ...el.querySelectorAll('u,td,span,small,em,i')]) {
-      if (u.childNodes.length !== 1 || u.firstChild.nodeType !== 3 || !fresh(u.firstChild) || skipped(u)) continue;
-      const c = conv(u.textContent.trim(), root.U_NOW()); if (!c) continue;
+      if (u.childNodes.length !== 1 || u.firstChild.nodeType !== 3 || skipped(u)) continue;
+      const was = orig(u.firstChild), s = was.trim(), c = conv(s, root.U_NOW()); if (!c) continue;
       let p = u.previousSibling; while (p && p.nodeType === 3 && !p.nodeValue.trim()) p = p.previousSibling;
       const n = !p ? null : p.nodeType === 3 ? (PURE.test(p.nodeValue) ? p : null) : lone(p); if (!n) continue;
-      scale(n, c.k); write(u.firstChild, u.firstChild.nodeValue.replace(u.textContent.trim(), c.u));
+      scale(n, c.k); if (fresh(u.firstChild)) write(u.firstChild, was.replace(s, c.u));
     }
   }
   /* the text node of a cell or label that names a unit. A column header can be the unit alone */
   const bare = (s, U) => { const c = conv(s.trim(), U); return c && { k: c.k, u: c.u, text: s.replace(s.trim(), c.u) }; };
-  const namer = (el, head) => { for (const n of textNodes(el)) { if (!fresh(n)) continue; const h = named(n.nodeValue, root.U_NOW()) || (head && bare(n.nodeValue, root.U_NOW())); if (h) return { n, h }; } return null; };
+  const namer = (el, head) => { for (const n of textNodes(el)) { const was = orig(n), h = named(was, root.U_NOW()) || (head && bare(was, root.U_NOW())); if (h && (fresh(n) || n.nodeValue.includes(h.u))) return { n, h }; } return null; };
+  const rename = x => { if (fresh(x.n)) write(x.n, x.h.text); };
   function tables(el) {
     const own = el.closest('table'), all = [...el.querySelectorAll('table')]; if (own) all.push(own);
     for (const t of all) {
-      let heads = [];      /* [column, what it names] of the last header row */
-      const rename = () => heads.forEach(([, x, held]) => { if (!held.input && fresh(x.n)) write(x.n, x.h.text); });
+      let heads = [];      /* [column, what it names, its cells] under the last header row */
+      /* a column with a number that cannot be converted keeps its unit and its numbers */
+      const settle = () => heads.forEach(([, x, under]) => {
+        if (under.some(c => /\d/.test(c.textContent) && !lone(c) && !c.querySelector('input,select') && !c.textContent.includes(x.h.u))) { back(x.n); under.forEach(c => back(lone(c))); return; }
+        under.forEach(c => scale(lone(c), x.h.k)); if (!under.some(c => c.querySelector('input,select'))) rename(x);
+      });
       for (const tr of t.rows) {
         const cells = [...tr.cells], isHead = cells.length && cells.every(c => c.tagName === 'TH'); let col = 0;
-        if (isHead) { rename(); heads = []; cells.forEach(c => { if (c.colSpan === 1) { const x = namer(c, true); if (x) heads.push([col, x, {}]); } col += c.colSpan; }); continue; }
-        for (const c of cells) { const h = heads.find(x => x[0] === col); col += c.colSpan; if (!h) continue; if (c.querySelector('input,select')) h[2].input = true; else scale(lone(c), h[1].h.k); }
-        const x = cells.length > 1 && namer(cells[0]); if (x) { let hit = false; cells.slice(1).forEach(c => { const n = lone(c); if (n) { scale(n, x.h.k); hit = true; } }); if (hit) write(x.n, x.h.text); }
+        if (isHead) { settle(); heads = []; cells.forEach(c => { if (c.colSpan === 1) { const x = namer(c, true); if (x) heads.push([col, x, []]); } col += c.colSpan; }); continue; }
+        for (const c of cells) { const h = heads.find(x => x[0] === col); col += c.colSpan; if (h) h[2].push(c); }
+        const x = cells.length > 1 && namer(cells[0]); if (x) { let hit = false; cells.slice(1).forEach(c => { const n = lone(c); if (n) { scale(n, x.h.k); hit = true; } }); if (hit) rename(x); }
       }
-      rename();
+      settle();
     }
   }
   /* <span>Speed, m/s</span><b>3</b> */
   function pairs(el) {
     for (const e of el.querySelectorAll('span,label,dt,b,em')) {
       if (e.closest('table') || skipped(e)) continue; const next = e.nextElementSibling, n = next && lone(next); if (!n) continue;
-      const x = namer(e); if (x) { scale(n, x.h.k); write(x.n, x.h.text); }
+      const x = namer(e); if (x) { scale(n, x.h.k); rename(x); }
     }
   }
   const apply = el => { if (!el.isConnected || skipped(el)) return; inline(el); beside(el); tables(el); pairs(el); };

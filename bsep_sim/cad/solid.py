@@ -627,10 +627,8 @@ class Model:
         self.metal = _metal(self)
         room = self._cut(s, cut)
         collars = [(p["name"] + " collar", port_collar(p), ()) for p in self.ports if p["land"] > p["R"]]
-        if not self.outside.is_valid and collars:      # a collar added afterwards can leave a body that takes no cut: all of them in one union
-            notes[:] = said
-            s = join_all(whole[0], whole[1] + collars, notes)
-            room = self._cut(s, cut)
+        if not self.outside.is_valid and collars:
+            s, room = self._one_union(s, room, cut, whole, collars, said)
         cut += bolt_holes(E, room)
         self.inner = inner_wall(E)
         self.whole = None      # one piece, so no seam shows in the bore or at the exit
@@ -658,6 +656,21 @@ class Model:
             if self.outside.is_valid:
                 break
         return room
+
+    def _one_union(self, s, room, cut, whole, collars, said):
+        """A collar added afterwards can leave a body that takes no cut: all of them in one union. Where that cuts no better, the body and notes stay as they were."""
+        notes, outside = self.E.notes, self.outside
+        kept = list(notes)
+        try:
+            notes[:] = said
+            one = join_all(whole[0], whole[1] + collars, notes)
+            size = self._cut(one, cut)
+            if self.outside.is_valid:
+                return one, size
+        except Exception:      # noqa: BLE001 - the kernel gives up
+            pass
+        notes[:], self.outside = kept, outside
+        return s, room
 
     def _with_collars(self, s, add, notes):
         """The body with everything that stands on it, and the collars of the slanted ports. A collar added to the blended body can give a broken solid: then each goes

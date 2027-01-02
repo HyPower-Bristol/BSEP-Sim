@@ -373,7 +373,7 @@ def judge(res, limit, closeout=None, circuits=None, n=None):
     T_run, x_run = float(st["T_wg"].max()), 1e3 * float(st["x"][int(np.argmax(st["T_wg"]))])
     out = Judged(float(limit), "clear", T_run, T_run, x_run, max(float((v["T_wg"] + v["gap"]).max()) for _, _, v in legs), sum(len(v["x"]) for _, _, v in legs))
     out.printed = any(_printed(c) for _, c, _ in legs)
-    above = T_run > limit
+    above = bool(T_run > limit)
     due = [] if above else [(i, c, st, np.nonzero(st["T_wg"] + st["gap"] > limit - ESTIMATE_ERROR)[0]) for i, c, st in legs]
     out.due = sum(len(d) for *_, d in due)
     if out.due:

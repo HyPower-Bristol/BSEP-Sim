@@ -466,3 +466,13 @@ def test_a_plan_with_a_fire_that_is_not_checked_does_not_end_with_0(tmp_path, ca
     from bsep_sim import cli
     a = ["plan", str(ROOT / "configs/hardware/demo_3kN_40bar.hardware.yaml"), "--pc", "40", "--of", "0.95", "-o", str(tmp_path / "p"), "--workers", "1"]
     assert cli.main([*a, "--strict"]) == 3 and "not checked" in (tmp_path / "p.csv").read_text(encoding="utf-8")
+
+
+def test_the_page_quotes_how_far_another_station_is_hotter_than_the_one_shown(wide):
+    """Step 5 of docs/models/heat-wall-section.md: above the limit one or two stations are solved. In these walls the hottest section is elsewhere, by 4 K and 25 K."""
+    for r, by in ((wide[1], 4), (analysis.analyze(narrow_spot(), judge_wall=False), 25)):
+        leg, clo = r.circuits[0]["legs"][0], ws.closeout_of(r.config)
+        st = ws._march(r, r.circuits[0], leg, clo)
+        j = ws.judge(r, float(st["T_wg"].max()) - 1.0)
+        full = max(ws.solved(r, r.circuits[0], 0, float(x), st, clo)["T_max"] for x in st["x"])
+        assert j.state == "above" and full - j.T_section == pytest.approx(by, abs=0.5)

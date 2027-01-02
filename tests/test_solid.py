@@ -182,3 +182,27 @@ def test_a_collar_that_spoils_the_cuts_goes_on_in_one_union():
     """A collar added to this blended body left one that no port could be cut into, and the finished engine lacked parts. Apart: the kernel crashes on two of its roundings."""
     made, notes = solid.apart("view", params.build_params("configs/example_2kN_30bar_n2o_ethanol.yaml"))
     assert made and not any("could not be joined" in n for n in notes)
+
+
+@pytest.mark.parametrize("valid", [True, False, None])      # None: the kernel raises
+def test_one_union_is_taken_only_where_it_cuts_better(monkeypatch, valid):
+    from types import SimpleNamespace as N
+
+    def join(part, tools, notes):
+        notes.append("new")
+        if valid is None:
+            raise RuntimeError("kernel")
+        return "one"
+
+    def cut(s, tools):
+        M.outside = N(is_valid=valid)
+        return 0.9
+
+    monkeypatch.setattr(solid, "join_all", join)
+    old = N(is_valid=False)
+    M = N(E=N(notes=["said", "old"]), outside=old, _cut=cut)
+    got = solid.Model._one_union(M, "s", 1.05, [], ("body", []), [], ["said"])
+    if valid:
+        assert got == ("one", 0.9) and M.outside.is_valid and M.E.notes == ["said", "new"]
+    else:
+        assert got == ("s", 1.05) and M.outside is old and M.E.notes == ["said", "old"]
