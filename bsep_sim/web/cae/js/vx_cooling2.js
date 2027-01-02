@@ -535,7 +535,7 @@
   };
   const Kt = K.tag, Kat = K.at, MW = v => fmt(v, 2) + ' MW/m²', lk = () => C.limitK && C.limitK();
   /* the judged hot wall and the room under the limit */
-  const wallTag = (m, low) => { const s = sum(m); if (!s) return K.wait(m, 'Hot wall'); const v = C.wallT(m.t2), two = s.wall_judged_T_max != null, x = two && s.wall_judged_x_mm != null ? s.wall_judged_x_mm : s.T_wg_max_x_mm, L = lk(); return Kt(two ? 'Hot wall, 2-D section' : 'Hot wall, 1-D run', T(v), Kat(m, x == null ? 0 : x, 0, low), { bad: !!L && v > L }); };
+  const wallTag = (m, low) => { const s = sum(m); if (!s) return K.wait(m, 'Hot wall'); const v = C.wallT(m.t2), two = s.wall_judged_T_max != null, x = two && s.wall_judged_x_mm != null ? s.wall_judged_x_mm : s.T_wg_max_x_mm, L = lk(); return Kt(two && !(v > L && v === s.T_wg_max) ? 'Hot wall, 2-D section' : 'Hot wall, 1-D run', T(v), Kat(m, x == null ? 0 : x, 0, low), { bad: !!L && v > L }); };
   const marginTag = (m, low) => { const w = C.wallMargin && C.wallMargin(), s = sum(m); return w && s ? Kt(w.margin < 0 ? 'Over the limit by' : 'Under the limit by', C.dT(Math.abs(w.margin), 0), Kat(m, s.wall_judged_x_mm == null ? s.T_wg_max_x_mm || 0 : s.wall_judged_x_mm, 0, low), { bad: w.margin < 0 }) : null; };
   C.coolTags = { wall: wallTag, margin: marginTag };
   const hotAt = m => (sum(m) && (sum(m).wall_judged_x_mm != null ? sum(m).wall_judged_x_mm : sum(m).T_wg_max_x_mm)) || 0;

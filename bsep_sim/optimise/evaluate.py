@@ -222,7 +222,7 @@ class Problem:
         not checked: every limit is met by the numbers, but a check of the design itself is open (report.document.STATED), no data stand behind the life of the
         wall, the coolant is below the Reynolds number range of its correlation, the wall rests on a soot layer, part of the hot wall comes too close to its limit
         and could not be solved in 2-D, or the margin of a pressure is smaller than what the jacket drop can read low. It keeps feasible True, which steers the
-        search, and is not counted as ok. A hot wall that is above its limit in the 2-D wall section only is infeasible, with that temperature as its violation.
+        search, and is not counted as ok. A hot wall above its limit is infeasible, with the hotter of the run and the 2-D wall section as its violation.
         A critical heat flux with less than its caution margin or outside its data is not checked, and a coolant that reaches it makes the design infeasible."""
         if rec["status"] == "failed":
             return dict(status="failed", reason=rec["reason"], objs=[math.nan] * len(self.spec.objectives), cons=[math.nan] * len(self.spec.constraints),
@@ -236,15 +236,12 @@ class Problem:
         spread = [max(m[f"{o.metric}@{c}"] for c in self.cases) - min(m[f"{o.metric}@{c}"] for c in self.cases) for o in sp.objectives]
         bad, viol = [], 0.0
         for c, v in zip(sp.constraints, cons):
-            short = (c.limit - v) if c.op == ">=" else (v - c.limit)
+            T = self.held_to(rec, c, v)
+            short = (c.limit - v) if c.op == ">=" else (T - c.limit)
             if short > 1e-9 * max(1.0, abs(c.limit)):
                 viol += short / max(abs(c.limit), 1.0)
-                bad.append(f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
-            else:
-                T = self.held_to(rec, c, v)
-                if T > v:
-                    viol += (T - c.limit) / max(abs(c.limit), 1.0)
-                    bad.append(f"the 2-D {'hot' if c.metric == 'T_wg_max_K' else 'coolant-side'} wall {T:.0f} K is above the limit {c.limit:g} K, the run alone gives {v:.0f} K")
+                bad.append(f"the 2-D {'hot' if c.metric == 'T_wg_max_K' else 'coolant-side'} wall {T:.0f} K is above the limit {c.limit:g} K, the run alone gives {v:.0f} K" if T > v else
+                           f"{c.label or c.metric} {v:.5g} {c.op} {c.limit:g} violated")
         if rec.get("burnout"):
             viol += rec["burnout"][0]
             bad.append(rec["burnout"][1])
@@ -270,7 +267,7 @@ class Problem:
         return [*([c.label or c.metric for c in sp.constraints if hit(c)] or [o.label or o.metric for o in sp.objectives if hit(o)]), *(rec.get("checks") or {})]
 
     def held_to(self, rec, c, v):
-        """The value that constraint c is held to: v, the one of the run, or the temperature of the 2-D wall section where only that is above the limit."""
+        """The value that constraint c is held to: v, the one of the run, or the temperature of the 2-D wall section where that is above the limit and hotter."""
         return max([v] + [w["T"] for w in self._walls(rec, c) if w["state"].startswith("above")])
 
     @staticmethod

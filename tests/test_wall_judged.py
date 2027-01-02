@@ -175,6 +175,89 @@ def test_the_demo_is_clear_and_the_section_decides_when_the_limit_comes_close(de
     assert over.state == "above in the section" and over.T_run < 1180 < over.T_wall and over.due > near.due
 
 
+@pytest.fixture(scope="module")
+def hot():
+    """The demo engine at O/F 1.4: 1298 K in the run, 1327 K in the section, limit 1255 K."""
+    c = design(of=1.4)
+    return c, analysis.analyze(c, judge_wall=False)
+
+
+def test_a_run_over_the_limit_shows_the_hotter_section(hot):
+    r = hot[1]
+    j = ws.judge(r, 1255.0)
+    assert j.state == "above" and not j.ok and not j.open and not j.coarse and 1 <= j.solved <= 2 and j.due == 0
+    assert j.T_run == r.summary["T_wg_max"] == pytest.approx(1298, abs=3) and j.T_wall == j.T_section == pytest.approx(1327, abs=3) and j.x_wall_mm == j.x_section_mm
+    assert "The value shown is the one of the section" in j.text() and f"{j.T_run:.0f} K" in j.text() and f"{j.T_wall:.0f} K" in j.text()
+    leg = r.circuits[0]["legs"][0]
+    st = ws._march(r, r.circuits[0], leg, ws.closeout_of(r.config))
+    full = max(ws.solved(r, r.circuits[0], 0, float(x), st, ws.closeout_of(r.config))["T_max"] for x in st["x"])
+    assert full == pytest.approx(j.T_section, abs=1.0)
+
+
+def test_every_place_shows_the_hotter_value_of_a_run_over_the_limit(hot):
+    from types import SimpleNamespace
+    from bsep_sim.engine import offdesign as od
+    from bsep_sim.report import datasheet, document
+    from bsep_sim.server import cae_studies, compute
+    c, r = hot
+    j = ws.judge(r, 1255.0)
+    t2 = compute.tier2(c, dict(hand_checks=False))
+    row = next(v for v in t2["limits"] if v["name"] == "T_wg_max")
+    T = t2["summary"]["wall_judged_T_max"]
+    assert T == row["value"] == pytest.approx(j.T_wall, abs=1.0) and row["run"] == t2["summary"]["T_wg_max"] < T and not row["ok"] and row["note"] == row["judged"]["note"]
+    got = cae_studies._judge(r, c, 1255.0)
+    assert got["wall_T_K"] == j.T_wall and got["wall_ok"] is False and not got["wall_only_2d"]
+    note = cae_studies._wall_note([dict(got, T_wg_max_K=j.T_run)], c)
+    assert "1 of 1 rows" in note and "in the section only" not in note
+    line = next(v for v in datasheet.build(c, r).rows if v.quantity.startswith("Peak hot-wall T, WITH"))
+    assert float(line.value.split()[0]) == pytest.approx(j.T_wall, abs=0.6) and line.check.startswith(f"OUTSIDE by {j.T_wall - 1255:.3g} K in the 2-D section")
+    chk = next(v for v in document.checks(SimpleNamespace(res=r, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)) if v[0] == "Hot-wall temperature")
+    assert chk[3] == "FAIL" and f"2-D section {document.num(j.T_wall)} K" in chk[1]
+    p = od.predict_fire(od.load_hardware(ROOT / "configs/demo_3kN_40bar.yaml"), od.FireSetting(pc=40e5, of=1.4), fast=True, suggest_backpressure=False)
+    ck = next(v for v in p.checks if v.name == "hot wall temperature")
+    assert ck.status == "fail" and ck.value == p.quantities["T_wall_known"] > p.quantities["T_wg_max"] + 10 and p.quantities["T_wall_judged"] >= ck.value
+
+
+def test_a_section_cooler_than_a_run_over_the_limit_keeps_the_run(hot, monkeypatch):
+    r = copy.copy(hot[1])
+    r._wall_solved = {}
+    real = ws.station
+    monkeypatch.setattr(ws, "station", lambda *a, **k: (lambda v: dict(v, T_max=v["T_max"] - 60.0))(real(*a, **k)))
+    j = ws.judge(r, 1255.0)
+    assert j.state == "above" and j.T_section < j.T_run == j.T_wall and "The value shown is the one of the run, the hotter of the two" in j.text()
+    low = ws.judge(r, 1290.0)                                                             # the section is under the limit, which does not clear the wall
+    assert low.T_section < 1290.0 < low.T_run and not low.ok
+
+
+def test_a_run_over_the_limit_without_a_section_keeps_the_run_and_says_so(hot, monkeypatch):
+    from types import SimpleNamespace
+    from bsep_sim.report import datasheet, document
+    r = copy.copy(hot[1])
+    r._wall_solved = {}
+    monkeypatch.setattr(ws, "station", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no steady temperature")))
+    j = ws.judge(r, 1255.0)
+    assert (j.state, j.solved, j.T_section, j.T_wall, j.open, j.ok) == ("above", 0, None, j.T_run, False, False)
+    assert "Not checked in 2-D" in j.text() and "no steady temperature" in j.text() and j.text().endswith("The value shown is the one of the run")
+    c = design(of=1.4, corner_fillet=1e-4)
+    r = analysis.analyze(c)
+    j = r.wall_judged
+    assert j.state == "above" and j.T_wall == j.T_run and "fillets" in j.text()
+    line = next(v for v in datasheet.build(c, r).rows if v.quantity.startswith("Peak hot-wall T, WITH"))
+    assert line.check.startswith("OUTSIDE") and "not checked in 2-D" in line.source
+    chk = next(v for v in document.checks(SimpleNamespace(res=r, cfg=c, injector=None, registry=None, stress=None, band=None, run=None)) if v[0] == "Hot-wall temperature")
+    assert chk[3] == "FAIL" and "NOT CHECKED in 2-D" in chk[1]
+
+
+def test_a_study_holds_a_run_over_the_limit_to_the_hotter_value(hot):
+    from bsep_sim.optimise import StudySpec
+    from bsep_sim.optimise.evaluate import Problem
+    c, r = hot
+    p = Problem(StudySpec.model_validate(dict(name="t", base=c.model_dump(mode="json"), variables=[dict(path="operating.of", low=1.39, high=1.4)], verify=None,
+                                              objectives=[dict(metric="isp_ideal_s", sense="max")], constraints=[dict(metric="T_wg_max_K", op="<=", limit=1255.0)])))
+    sc = p.score(p.evaluate(dict(p.start(), **{"operating.of": 1.4})))
+    assert sc["status"] == "infeasible" and sc["violation"] == pytest.approx((ws.judge(r, 1255.0).T_wall - 1255) / 1255, abs=2e-3) and "the 2-D hot wall" in sc["reason"] and "the run alone gives" in sc["reason"]
+
+
 def narrow_spot():
     """16 channels at 22 bar whose width falls from 2.2 to 0.9 mm and back over 2 mm: 1281 K at x = -10 mm, and cooler on both sides."""
     d = design(16, 22e5, 1.2).model_dump()

@@ -32,7 +32,7 @@ The software takes the example engine with the same propellants and scales it, t
 | Nitrous oxide and ethanol | 2.0 | 915 K | 1,255 K |
 | Nitrous oxide and IPA | 2.5 | 1,021 K | 1,255 K |
 
-With a mixture ratio of 1.2 kept, the engine here has the channels of the example and starts at 1,524 K. :app-cooling: and :app-structure: have a red cross.
+With a mixture ratio of 1.2 kept, the engine here has the channels of the example and starts at 1,530 K. :app-cooling: and :app-structure: have a red cross.
 
 ## 2. Keep the coolant from boiling
 
@@ -40,7 +40,7 @@ Look at the pressure before the temperature. IPA can boil at any pressure below 
 
 Open :app-charts:. The **Burnout margin** is the heat flux that boiling coolant can carry, over the heat flux it gets. Its lowest value is 0.53. Below 1 the coolant dries out on the wall, and the wall can burn through.
 
-A higher pressure in the jacket prevents it. The engine has 38.6 bar of fuel pressure to spare, so there is room for an orifice between the jacket and the injector. On :app-feed: set **Fuel orifice Δp** to 14 bar. The fuel now leaves the jacket at 50 bar, above the critical pressure, and the burnout margin no longer applies. The wall stays at about 1,525 K.
+A higher pressure in the jacket prevents it. The engine has 38.6 bar of fuel pressure to spare, so there is room for an orifice between the jacket and the injector. On :app-feed: set **Fuel orifice Δp** to 14 bar. The fuel now leaves the jacket at 50 bar, above the critical pressure, and the burnout margin no longer applies. The wall stays at about 1,531 K.
 
 !!! note "Your feed system decides this step"
     New engine assumes that the stand delivers 75 bar. Enter your own **Fuel delivery** and **LOx delivery** on :app-feed: before you use the spare pressure. If you have less, the coolant boils. Then lower the heat flux until the burnout margin stays well above 1. The mixture ratio of step 4 is the strongest way.
@@ -56,13 +56,13 @@ The wall is hottest at the throat. Coolant takes up more heat when it moves fast
 | Height at the throat | 1.98 mm | 1.0 mm |
 | Height in the chamber and at the exit | 2.83 mm | 1.4 mm |
 
-The wall falls to 1,320 K. Then set **Helix** to 30°. The channels wind round the engine, which makes them longer and the coolant faster. The wall falls to 1,275 K.
+The wall falls to 1,363 K. Then set **Helix** to 30°. The channels wind round the engine, which makes them longer and the coolant faster. The wall falls to 1,318 K. These are the values in the tree, from the 2-D wall section. The cooling run is in the table of step 4.
 
-The limit is still 20 K away. Smaller channels would get there, but 1.0 mm is about the smallest that powder can be cleaned out of after printing. The next step is a different one.
+The limit is still 63 K away. Smaller channels would get there, but 1.0 mm is about the smallest that powder can be cleaned out of after printing. The next step is a different one.
 
 ## 4. Pay with performance
 
-Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas is cooler and there is 9 % more fuel to cool with. The wall falls to 1,177 K in the cooling run, and the specific impulse with it, by 8 s. Now that the cooling run is inside the limit, the app solves the wall in two dimensions as well. That gives 1,220 K, which is the value in the tree and the dashed yellow line in the chart.
+Go back to :app-combustion: and set the **Mixture ratio, O/F** to 1.1. The gas is cooler and there is 9 % more fuel to cool with. The wall falls to 1,177 K in the cooling run, and the specific impulse with it, by 8 s. The 2-D wall section gives 1,220 K, which is the value in the tree and the dashed yellow line in the chart.
 
 <figure markdown>
 ![Wall temperature along the engine after step 4, below its limit](../img/app/own-engine-cooling.webp)

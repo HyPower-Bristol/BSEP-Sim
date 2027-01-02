@@ -107,7 +107,7 @@ The result at the throat rests on one assumption. The design counts on a 25 µm 
 bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
 ```
 
-The list of limits then has `FAIL hot wall temperature: 1373 K`, and the command ends with [exit code 3](../models/design-report.md#exit-codes). In the app, **No silica layer** under **Heat-load basis** shows the same. [Cooling](cooling.md#choosing-the-heat-load-basis) explains the other choices.
+The list of limits then has `FAIL hot wall temperature: 1401 K`, and the command ends with [exit code 3](../models/design-report.md#exit-codes). In the app, **No silica layer** under **Heat-load basis** shows the same. [Cooling](cooling.md#choosing-the-heat-load-basis) explains the other choices.
 
 !!! note "Not checked"
     No one has measured a hot-wall temperature to compare with this model. On four engines from the 2026 season it predicted 1.3 to 3.1 times the measured rise of the coolant temperature. The cooling run also reads 28 K below the [2-D wall section](../models/heat-wall-section.md) of the same wall, so the app judges the limit on the section.
@@ -148,7 +148,7 @@ The fuel stops while the wall is still hot. What is left in the jacket boils 0.1
 
 ## 8. Change one input and read what fails
 
-Go to :app-combustion:. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and :app-cooling: gets a red cross beside the one on :app-structure:. Open :app-cooling:. The bar begins with **Fail, 43 K over 1,255 K**.
+Go to :app-combustion:. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press Enter. Every stage recalculates, and :app-cooling: gets a red cross beside the one on :app-structure:. Open :app-cooling:. The bar begins with **Fail, 72 K over 1,255 K**.
 
 <figure markdown>
 ![Wall temperature after the change, with the hot wall above its limit](../img/app/cooling-of14.webp)
@@ -160,6 +160,7 @@ Go to :app-combustion:. Change **Mixture ratio, O/F** from 1.2 to 1.4 and press 
 | Isp delivered | 226.0 s | 238.1 s |
 | Fuel flow | 0.602 kg/s | 0.523 kg/s |
 | Hot wall, peak, cooling run | 1,164 K | 1,298 K |
+| Hot wall, peak, 2-D section | 1,191 K | 1,327 K |
 | Coolant out | 404 K | 438 K |
 | Δp jacket | 7.4 bar | 5.7 bar |
 | Spare fuel pressure | 15.1 bar | 16.8 bar |
@@ -168,7 +169,7 @@ The engine gains 12 s and loses its cooling. The gas is hotter, and there is 13 
 
 Now try to repair it. On the Cooling stage, set **Height, throat** from 1.4 to 1.0 mm. Smaller channels make the coolant faster. The wall of the cooling run drops to 1,254 K, 1 K under its limit. The stage still fails, with **Hot wall 1,290 K > 1,255 K limit** from the 2-D wall section. The spare fuel pressure falls to 13.4 bar.
 
-The cooling run leaves out the heat that has to travel sideways from a rib to the coolant. The app therefore solves the wall in two dimensions where the cooling run is inside the limit. The silica layer may not form either. Undo both changes with **Ctrl+Z** until **Steady result** in the tree reads 1,191 K again.
+The cooling run leaves out the heat that has to travel sideways from a rib to the coolant. The app therefore solves the wall in two dimensions as well and shows the hotter value. The silica layer may not form either. Undo both changes with **Ctrl+Z** until **Steady result** in the tree reads 1,191 K again.
 
 ## 9. Build the design report
 

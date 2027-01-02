@@ -390,7 +390,7 @@ def test_the_datasheet_does_not_pass_a_small_margin(plain):
     T, over = row(1.07)
     assert T < 1255 and over.check.startswith("OUTSIDE by") and over.check.endswith("in the 2-D section") and "2-D section" in over.source
     T, far = row(1.4)
-    assert T > 1255 and far.check.startswith("OUTSIDE by") and "2-D" not in far.check
+    assert T > 1255 and far.check.startswith("OUTSIDE by") and far.check.endswith("in the 2-D section") and float(far.value.split()[0]) > T + 1 and f"the 1-D march gives {T:.4g} K" in far.source
     T, open_ = row(1.07, corner_fillet=1e-4)
     assert open_.check.startswith("NOT A CLEAR PASS: inside by") and "fillets" in open_.check
 

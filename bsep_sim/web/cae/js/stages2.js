@@ -84,7 +84,8 @@
   const wallSec = t2 => { const j = judged(t2); return j && j.solved ? [{ n: '2-D section', c: '--s4', x: j.x_solved_mm, y: j.T_solved, dash: '4 3' }] : []; };
   const wallMark = t2 => { const s = t2.summary, on = s.wall_judged_T_max > s.T_wg_max, T = on ? s.wall_judged_T_max : s.T_wg_max; return { x: on ? s.wall_judged_x_mm : s.T_wg_max_x_mm, y: T, label: kd('T', T, 0) + ' ' + ku('T') }; };
   const judgedRows = t2 => {
-    const j = judged(t2); if (!j || j.state === 'above') return [];
+    const j = judged(t2); if (!j) return [];
+    if (j.state === 'above') return [j.solved ? ['Hottest in the 2-D section', kd('T', j.T_section, 0), ku('T') + ' at x ' + C.mmT(j.x_section_mm, 0), 'wall-section'] : ['Hottest in the 2-D section', '-', 'not checked', 'wall-section']];
     if (!j.due) return [['Hot wall with sideways heat, at most', kd('T', j.reach, 0), ku('T'), 'wall-section']];
     return (j.solved ? [['Hottest in the 2-D section', kd('T', j.T_section, 0), ku('T') + ' at x ' + C.mmT(j.x_section_mm, 0), 'wall-section']] : []).concat([['Stations judged in 2-D', j.solved + ' of ' + j.due, 'x ' + C.mmT(j.x_from_mm, 0) + ' to ' + C.mmT(j.x_to_mm, 0), 'wall-section']]);
   };

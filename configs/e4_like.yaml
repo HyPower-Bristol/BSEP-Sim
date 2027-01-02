@@ -1,5 +1,5 @@
 # Illustrative E4-like case (not the E4 as-built: see tools/e4_regen_case.py for the CAD geometry run)
-# Fails: Hot-wall temperature: 1555 K (at most 1255 K). Coolant CHF margin: 0.61 (at least 1)
+# Fails: Hot-wall temperature: 1593 K (at most 1255 K). Coolant CHF margin: 0.61 (at least 1)
 schema_version: 2
 name: e4_like
 operating:

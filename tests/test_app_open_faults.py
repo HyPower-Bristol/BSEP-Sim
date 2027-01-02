@@ -59,6 +59,10 @@ for (const [n, said] of [[120, true], [0, false]]) {
   engine.s.t2 = { T: 1191, summary: { wall_judged_solved: n } };
   assert.strictEqual(C.wallMarginRow(C.wallMargin())[0].includes('judged on the 2-D section'), said);
 }
+for (const [T, said] of [[1327, true], [1298, false]]) {          // over the limit: the section, or the run where that is hotter
+  engine.s.t2 = { T, summary: { wall_judged_solved: 1, T_wg_max: 1298 } };
+  assert.strictEqual(C.wallMarginRow(C.wallMargin())[0].includes('judged on the 2-D section'), said);
+}
 """)
 
 

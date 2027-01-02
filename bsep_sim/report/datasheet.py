@@ -290,7 +290,7 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
             hold = lim_h if lim_h is not None else lim.T_wg_ceiling          # a liner without a strength limit is still held below its ceiling
             j = None if hold is None else judge(of, hold, closeout=closeout_of(cfg))
             two = max((t for t in (None if j is None else j.T_section, of.summary.get("wall2d_T_wg_max")) if t is not None), default=None)
-            if not ck.startswith("OUTSIDE") and two is not None and hold is not None and two > hold:
+            if two is not None and hold is not None and two > max(hold, v):          # the hotter value says how far it is outside
                 ck = f"OUTSIDE by {_g(two - hold, 3)} K in the 2-D section"
             elif ck.startswith("inside") and j.open:
                 ck = f"NOT A CLEAR PASS: {ck}, and the 1-D value can read low. Not checked in 2-D: {j.why}"
@@ -300,8 +300,12 @@ def build(cfg, res=None, bare=None, config_path=None, progress=None, data=None) 
                 ck = f"NOT A CLEAR PASS: {SOOT_SHORT}" + (f". {ck}" if ck != "n/a" else "")
             if of.config.coating is not None:
                 extra += f", under the {of.config.coating.thickness * 1e6:.0f} um coating of the design"
-            if two is not None:
+            if two is not None and hold is not None and two > v > hold:          # over the limit in the run already: the sheet shows the hotter value
+                v, extra = two, f"2-D section, the 1-D march gives {_g(v)} K. {extra}"
+            elif two is not None:
                 extra += f", 2-D section {_g(two)} K"
+            elif j is not None and not j.ok:
+                extra += f", not checked in 2-D: {j.why}"
             add("Thermal", label, _g(v), "K", "UNVALIDATED", lt + (f" (caution {lim_c:.0f} K)" if lim_c else ""), ck, extra)
         if has_dep:
             wall_row(f"Peak hot-wall T, WITH the assumed {cfg.deposit.thickness * 1e6:.0f} um silica layer", tw, f"1-D march, gas side {gas[:60]}. Layer assumed")

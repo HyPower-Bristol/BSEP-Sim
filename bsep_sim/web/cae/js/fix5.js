@@ -300,7 +300,7 @@
     return C.waterfall(d.chain.items, 's', 1) + (note ? '<div class="hint">' + H(note) + '</div>' : '');
   };
   /* margin to the hot-wall limit, as a number */
-  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T, two: t2.summary.wall_judged_solved > 0 }; };
+  C.wallMargin = () => { const t2 = engine.s.t2, L = C.limitK && C.limitK(); if (!t2 || !t2.summary || L == null) return null; const T = C.wallT(t2); return { margin: L - T, limit: L, T, two: t2.summary.wall_judged_solved > 0 && !(T > L && T === t2.summary.T_wg_max) }; };
   C.wallMarginRow = wm => ['Hot wall ' + kd('T', wm.limit - wm.margin, 0) + ' ' + ku('T') + (wm.two ? ', judged on the 2-D section' : '') + ', ' + (wm.margin >= 0 ? 'under' : 'over') + ' its limit of ' + kd('T', wm.limit, 0) + ' ' + ku('T') + ' by', kd('dT', Math.abs(wm.margin), 0), ku('dT'), 'wall-temp'];
 
   engine.on('losses', () => C.pageRefresh(true));

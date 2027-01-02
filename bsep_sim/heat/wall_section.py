@@ -14,7 +14,8 @@ lengths across the section are J dx with J = (r + y)/(r + t). The cell is a sect
 Bilinear elements on a structured mesh, conductivity k(T), gas side linearised about the last temperature (Newton).
 
 `judge` holds the hot wall to a limit: the march plus an estimate of what it leaves out at every station (`strip_gap`, two strips by hand), and the section
-where that sum is above the limit.
+where that sum is above the limit. A march that is over the limit already fails: the section is then solved only where the march and where the sum are highest, and the hotter
+of march and section is the value that is shown.
 """
 from __future__ import annotations
 
@@ -293,7 +294,7 @@ PRINTED = ("The printed shape can run hotter than a rectangle: 20 K on the demo 
 
 @dataclass
 class Judged:
-    """The hot wall of one result against one limit. state: 'above' (the march is above the limit), 'above in the section', 'clear', 'check' (part of the
+    """The hot wall of one result against one limit. state: 'above' (the march is above the limit, whatever the section says), 'above in the section', 'clear', 'check' (part of the
     wall comes too close to the limit and could not be solved in 2-D)."""
     limit: float
     state: str
@@ -327,7 +328,12 @@ class Judged:
 
     def _text(self):
         if self.state == "above":
-            return f"the run alone gives {self.T_run:.0f} K, above the limit of {self.limit:.0f} K"
+            run = f"the run alone gives {self.T_run:.0f} K, above the limit of {self.limit:.0f} K"
+            no = f". Not checked in 2-D: {self.why}" if self.why else ""
+            if self.T_section is None:
+                return f"{run}{no}. The value shown is the one of the run"
+            return (f"{run}. The 2-D wall section gives {self.T_section:.0f} K at x = {self.x_section_mm:.0f} mm, solved at {self.solved} station{'s' * (self.solved != 1)}. "
+                    f"The value shown is the one of the {'section' if self.T_section > self.T_run else 'run'}, the hotter of the two{no}")
         if not self.due:
             return (f"the run gives {self.T_run:.0f} K and leaves out the heat that spreads sideways in the wall. With an estimate for that at every station, at least {ONE_D_LOW:.0f} K, "
                     f"it reaches {self.reach:.0f} K, more than {ESTIMATE_ERROR:.0f} K under the limit of {self.limit:.0f} K. "
@@ -356,7 +362,8 @@ class Judged:
 
 def judge(res, limit, closeout=None, circuits=None, n=None):
     """Hold the hot wall of a finished march to `limit` [K]. Each station gets the estimated gap, never under ONE_D_LOW. The estimate only picks the stations:
-    the section is solved at every station whose march plus gap comes within ESTIMATE_ERROR of the limit, and where that is highest if none does. n: solve
+    the section is solved at every station whose march plus gap comes within ESTIMATE_ERROR of the limit, and where that is highest if none does. A march above
+    the limit is refused whatever the section says, so only its hottest station and the one with the highest march plus gap are solved, for the temperature to show. n: solve
     about n of them first, for sweeps of many designs. A wall that is above the limit at one of those is refused there and marked `coarse`, because its hottest
     point is an estimate. Any other wall is solved at every station that is due, so it is never cleared on some of them. circuits: other marches of the same engine, such as
     a starved channel."""
@@ -366,16 +373,14 @@ def judge(res, limit, closeout=None, circuits=None, n=None):
     T_run, x_run = float(st["T_wg"].max()), 1e3 * float(st["x"][int(np.argmax(st["T_wg"]))])
     out = Judged(float(limit), "clear", T_run, T_run, x_run, max(float((v["T_wg"] + v["gap"]).max()) for _, _, v in legs), sum(len(v["x"]) for _, _, v in legs))
     out.printed = any(_printed(c) for _, c, _ in legs)
-    if T_run > limit:
-        out.state = "above"
-        return out
-    due = [(i, c, st, np.nonzero(st["T_wg"] + st["gap"] > limit - ESTIMATE_ERROR)[0]) for i, c, st in legs]
+    above = T_run > limit
+    due = [] if above else [(i, c, st, np.nonzero(st["T_wg"] + st["gap"] > limit - ESTIMATE_ERROR)[0]) for i, c, st in legs]
     out.due = sum(len(d) for *_, d in due)
     if out.due:
         xs = np.concatenate([st["x"][d] for _, _, st, d in due]) * 1e3
         out.x_from_mm, out.x_to_mm = float(xs.min()), float(xs.max())
-    else:                                                                    # the estimate never clears a wall alone
-        due = [(i, c, st, np.array([int(np.argmax(st["T_wg"] + st["gap"]))])) for i, c, st in legs]
+    else:                                                                    # the estimate never clears a wall alone. Above the limit the section only says how hot
+        due = [(i, c, st, np.unique([int(np.argmax(st["T_wg"] + st["gap"]))] + [int(np.argmax(st["T_wg"]))] * above)) for i, c, st in legs]
     why, hot = [], False
 
     def solve_at(i, c, st, picks):
@@ -414,7 +419,7 @@ def judge(res, limit, closeout=None, circuits=None, n=None):
         if out.T_section > T_run:
             out.T_wall, out.x_wall_mm = out.T_section, out.x_section_mm
     out.why = "; ".join(dict.fromkeys(why))
-    out.state = "above in the section" if out.T_wall > limit else "check" if why else "clear"          # a wall that cannot be solved is never cleared by the estimate
+    out.state = "above" if above else "above in the section" if out.T_wall > limit else "check" if why else "clear"          # a wall that cannot be solved is never cleared by the estimate
     return out
 
 

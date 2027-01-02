@@ -66,7 +66,7 @@ def _jacket_note(rows):
 def _judge(res, cfg, limit):
     """Columns of one row for its hot wall against `limit`, with the heat that spreads sideways: the hottest known, whether it holds and whether that is open."""
     j = compute.judge_wall(res, cfg, limit, n=12)
-    return dict(wall_T_K=None, wall_ok=None, wall_close=False) if j is None else dict(wall_T_K=j.T_wall, wall_ok=j.ok, wall_close=j.open, wall_solved=j.solved, wall_note=j.text())
+    return dict(wall_T_K=None, wall_ok=None, wall_close=False) if j is None else dict(wall_T_K=j.T_wall, wall_ok=j.ok, wall_close=j.open, wall_solved=j.solved, wall_only_2d=j.state == "above in the section", wall_note=j.text())
 
 
 def _wall_note(rows, cfg):
@@ -74,9 +74,9 @@ def _wall_note(rows, cfg):
     rows = [r for r in rows if r.get("wall_ok") is not None]
     if not rows:
         return None
-    n, over, open_ = (sum(bool(f(r)) for r in rows) for f in (lambda r: r["wall_solved"], lambda r: not r["wall_ok"] and r["T_wg_max_K"] < r["wall_T_K"], lambda r: r["wall_close"]))
+    n, over, open_ = (sum(bool(f(r)) for r in rows) for f in (lambda r: r["wall_solved"], lambda r: r["wall_only_2d"], lambda r: r["wall_close"]))
     return ((f"{an.SOOT_TEXT}. " if an.soot_layer(cfg) else "") + f"Hot wall: the run leaves out the heat that spreads sideways in the wall. Each row is judged with an estimate for it, at least {ONE_D_LOW:.0f} K hotter, and with the 2-D wall "
-            f"section at the stations that come near the limit: {n} of {len(rows)} rows. A row above the limit is refused at the first such stations, so its hottest temperature is an ESTIMATE." + (f" {over} of them are above the limit in the section only." if over else "")
+            f"section at the stations that come near the limit, or at the hottest ones where the run alone is above it: {n} of {len(rows)} rows. A row above the limit is refused at the first such stations, so its hottest temperature is an ESTIMATE." + (f" {over} of them are above the limit in the section only." if over else "")
             + (f" {open_} could not be solved in 2-D and are not a clear pass." if open_ else ""))
 
 

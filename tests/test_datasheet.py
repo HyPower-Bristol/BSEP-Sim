@@ -242,7 +242,7 @@ def test_every_example_gives_a_sheet(name, tmp_path):
 def test_the_wall_limit_is_the_end_of_the_yield_table():
     ds = D.build(io.load(ROOT / "tests/data/release-0.1.0-alpha.1/example_2kN_30bar_n2o_ipa.yaml"))      # as first released, with a wall over its limit
     r = by(ds, "Peak hot-wall T")
-    assert r.limit.startswith("<= 1089 K") and r.check.startswith("OUTSIDE by 66")
+    assert r.limit.startswith("<= 1089 K") and r.value == "1158 K" and r.check == "OUTSIDE by 69.4 K in the 2-D section" and "the 1-D march gives 1155 K" in r.source
     assert D._limits(ds.cfg)[0].T_wg_limit == pytest.approx(1088.7, abs=0.1)          # the line in the figure
 
 

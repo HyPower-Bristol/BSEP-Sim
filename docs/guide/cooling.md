@@ -77,7 +77,7 @@ The hot wall on this page is the hottest point of the 2-D wall, the value that i
 
 ### Choosing the heat-load basis
 
-The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**. The temperatures in the tables of this page come from the cooling run. The [2-D wall section](../models/heat-wall-section.md) reads 28 K more on the demo engine, and that is the value in the tree.
+The heat from the gas is the least certain part of the calculation. **Heat-load basis** reruns the stage with a different assumption, and leaves your design alone until you press **Make this the design**. The temperatures in the tables of this page come from the cooling run. The [2-D wall section](../models/heat-wall-section.md) reads 28 K more on the demo engine, and the tree shows the hotter of the two.
 
 | Basis | Hot wall, peak | Use it to answer |
 |---|---|---|
@@ -90,7 +90,7 @@ The heat from the gas is the least certain part of the calculation. **Heat-load 
 The values are for the demo engine. Design to the first one, and check the engine without its silica layer as well. The 2.3 times case comes from engines with their own injectors, and it cannot be counted on for a new one.
 
 !!! warning "The demo engine relies on its silica layer"
-    With the layer taken out and nothing else changed, the wall reaches 1,373 K and fails. The command line gives the same answer:
+    With the layer taken out and nothing else changed, the wall reaches 1,373 K in the cooling run and 1,401 K in the 2-D section, and fails. The command line gives the same answer:
 
     ```bash
     bsep fire configs/demo_3kN_40bar.yaml --pc 40 --of 1.2 --eta 0.93 --pdms off
@@ -114,7 +114,7 @@ The values are for the demo engine. Design to the first one, and check the engin
 
 **Wall cell at the hottest station** solves the liner and rib in two dimensions. Its peak is higher than the main result, by 28 K for the demo engine, because the metal over a rib is further from the coolant. Wide ribs make the difference larger, up to 149 K at the injector end of the demo engine.
 
-**Stations judged in 2-D** appears when the wall comes close to its limit. The app then solves the [wall section](../models/heat-wall-section.md#the-hot-wall-against-its-limit) at every one of those stations by itself, draws them in the wall chart and compares the hottest one with the limit. If the section cannot be solved, for example with rounded channel corners, the wall reads **Check**. Switch **2-D wall section** on under Screens to see it along the whole engine.
+**Stations judged in 2-D** appears when the wall comes close to its limit. The app then solves the [wall section](../models/heat-wall-section.md#the-hot-wall-against-its-limit) at every one of those stations by itself, draws them in the wall chart and compares the hottest one with the limit. If the section cannot be solved, for example with rounded channel corners, the wall reads **Check**. A wall that is over its limit in the cooling run fails at once. The app then solves one or two stations and shows the hotter of the two values, with the calculation it comes from. Switch **2-D wall section** on under Screens to see it along the whole engine.
 
 **Coolant Reynolds number, lowest** says whether the flow is fast enough for the cooling formula. The demo engine has about 4,800 at the cold inlet, below the 10,000 of the formula, so 18 of its 120 stations read [not checked](../models/regen-cooling.md#coolant-reynolds-number).
 

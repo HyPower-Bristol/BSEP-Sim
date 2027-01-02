@@ -61,6 +61,7 @@ The march treats the rib as a thin fin. That holds while \(h\,b/(2k)\) is well b
 2. The section is solved at **every** station where the sum comes within 100 K of the limit, and its temperature counts.
 3. If no station comes that close, the section is solved where the sum is highest. The estimate only picks stations. It never clears a wall on its own.
 4. Where the section cannot be solved, the wall reads **Check**.
+5. If the march alone is above the limit, the wall fails whatever the section says. The section is then solved only at the hottest station of the march and where the sum is highest, one or two stations. The hotter of march and section is shown, and the result names which of the two it is. If the section cannot be solved, the value of the march stays and the result says so.
 
 This takes 1 to 3 s for 120 stations. Studies, maps, the envelope and quick fires judge many designs, so they solve about 12 of the stations first. A wall that is above the limit at one of them is refused at once, and its hottest temperature reads **ESTIMATE**. Any other wall is solved at every station that is due, as above, so a hot spot between the first 12 is found before the wall can pass.
 
@@ -69,6 +70,8 @@ This takes 1 to 3 s for 120 stations. Studies, maps, the envelope and quick fire
 | March or section above the limit | Fail. Studies count the design as infeasible, a fire fails |
 | Section solved and under the limit, or not needed | Pass |
 | Too close, and the section cannot be solved | Check on the Cooling page, not checked for a fire and in a study, unvalidated on the envelope, REVIEW in the report. The datasheet says that it is no clear pass |
+
+In step 5 the section was within 0.5 K of its highest value along the engine in the shipped designs where it is the hotter of the two. With wide ribs, or with a narrow spot in the channels, another station can be hotter: by 4 K and 25 K in the two walls of `tests/test_wall_judged.py`.
 
 The result names the stations, the span they cover and the hottest point, which can be away from the throat. The app draws the solved stations in the wall chart.
 
