@@ -56,7 +56,7 @@ jobs:
   picogk:
     if: ${{ !inputs.sizes }}
     runs-on: macos-latest    # Apple silicon, which PicoGK needs
-    timeout-minutes: 90
+    timeout-minutes: 150      # 75 to 95 minutes, by how fast the machine is
     env:
       BSEP_CAD_BUILD: /tmp/picogk-build
     steps:
